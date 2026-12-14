@@ -18,6 +18,7 @@ export type UserRole =
 export interface User {
   id: string;
   email: string;
+  phone?: string;
   firstName: string;
   lastName: string;
   role: UserRole;
@@ -25,6 +26,13 @@ export interface User {
   avatarUrl?: string;
   kycStatus: 'pending' | 'verified' | 'rejected';
   onboardingComplete: boolean;
+  complianceRung?: 1 | 2 | 3 | 4 | 5;
+  state?: string;
+  partnerBdcId?: string;
+  partnerBdcName?: string;
+  bdcLicenseNumber?: string;
+  bdcTier?: 'TIER_1' | 'TIER_2';
+  dailyLimitUsd?: number;
 }
 
 export interface AuthTokens {
@@ -39,6 +47,8 @@ interface AuthState {
   isAuthenticated: boolean;
   isLoading: boolean;
   error: string | null;
+  balanceMasked: boolean;
+  highContrastFieldMode: boolean;
 
   // Actions
   setUser: (user: User | null) => void;
@@ -48,6 +58,9 @@ interface AuthState {
   login: (user: User, tokens: AuthTokens) => void;
   logout: () => void;
   clearError: () => void;
+  toggleBalanceMask: () => void;
+  toggleHighContrastFieldMode: () => void;
+  switchRole: (role: UserRole) => void;
 }
 
 export const useAuthStore = create<AuthState>()(
@@ -58,6 +71,8 @@ export const useAuthStore = create<AuthState>()(
       isAuthenticated: false,
       isLoading: false,
       error: null,
+      balanceMasked: false,
+      highContrastFieldMode: false,
 
       setUser: (user) => set({ user, isAuthenticated: !!user }),
       setTokens: (tokens) => set({ tokens }),
@@ -66,6 +81,10 @@ export const useAuthStore = create<AuthState>()(
       login: (user, tokens) => set({ user, tokens, isAuthenticated: true, error: null }),
       logout: () => set({ user: null, tokens: null, isAuthenticated: false, error: null }),
       clearError: () => set({ error: null }),
+      toggleBalanceMask: () => set((s) => ({ balanceMasked: !s.balanceMasked })),
+      toggleHighContrastFieldMode: () => set((s) => ({ highContrastFieldMode: !s.highContrastFieldMode })),
+      switchRole: (role) =>
+        set((s) => (s.user ? { user: { ...s.user, role } } : s)),
     }),
     {
       name: 'cuboid-auth',
@@ -73,6 +92,8 @@ export const useAuthStore = create<AuthState>()(
         user: state.user,
         tokens: state.tokens,
         isAuthenticated: state.isAuthenticated,
+        balanceMasked: state.balanceMasked,
+        highContrastFieldMode: state.highContrastFieldMode,
       }),
     }
   )
@@ -83,3 +104,5 @@ export const selectUser = (state: AuthState) => state.user;
 export const selectUserRole = (state: AuthState) => state.user?.role ?? 'PUBLIC';
 export const selectIsOnboardingComplete = (state: AuthState) =>
   state.user?.onboardingComplete ?? false;
+export const selectBalanceMasked = (state: AuthState) => state.balanceMasked;
+export const selectHighContrastFieldMode = (state: AuthState) => state.highContrastFieldMode;

@@ -3,6 +3,9 @@ import { NextResponse } from 'next/server';
 import { pglite } from '@cuboid/db';
 import { globalEventBus, auditLog } from '@cuboid/domain-core';
 import { z } from 'zod';
+import crypto from 'crypto';
+
+const DEFAULT_ORG_UUID = '11111111-1111-4111-8111-111111111101';
 
 const WhatsAppWebhookVerifySchema = z.object({
   'hub.mode': z.enum(['subscribe']),
@@ -18,10 +21,10 @@ export async function GET(request: Request) {
   const mode = searchParams.get('hub.mode');
   const token = searchParams.get('hub.verify_token');
   const challenge = searchParams.get('hub.challenge');
-  const verifyToken = process.env.WHATSAPP_VERIFY_TOKEN || 'cuboid_verify_token_' + Date.now();
+  const verifyToken = process.env.WHATSAPP_VERIFY_TOKEN;
 
   if (mode === 'subscribe') {
-    if (token !== verifyToken) {
+    if (!verifyToken || token !== verifyToken) {
       await auditLog({
         actorId: 'system',
         action: 'WHATSAPP_WEBHOOK_VERIFY_FAILED',
@@ -50,6 +53,20 @@ export async function POST(request: Request) {
   try {
     const signature = request.headers.get('x-hub-signature-256') || undefined;
     const bodyText = await request.text();
+
+    const appSecret = process.env.WHATSAPP_APP_SECRET;
+    if (appSecret) {
+      if (!signature || !signature.startsWith(EXPECTED_SIGNATURE_PREFIX)) {
+        return NextResponse.json({ success: false, errorCode: 'INVALID_SIGNATURE', requestId, timestamp }, { status: 401 });
+      }
+      const expected = EXPECTED_SIGNATURE_PREFIX + crypto.createHmac('sha256', appSecret).update(bodyText).digest('hex');
+      const sigBuf = Buffer.from(signature);
+      const expBuf = Buffer.from(expected);
+      if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) {
+        return NextResponse.json({ success: false, errorCode: 'INVALID_SIGNATURE', requestId, timestamp }, { status: 401 });
+      }
+    }
+
     const body = JSON.parse(bodyText);
 
     const entry = body.entry?.[0];
@@ -103,13 +120,13 @@ export async function POST(request: Request) {
       `SELECT * FROM whatsapp_conversations 
        WHERE whatsapp_id = $1 AND organization_id = $2 AND state IN ('PENDING', 'ACTIVE')
        ORDER BY created_at DESC LIMIT 1`,
-      [identity?.id, 'default']
+      [identity?.id, DEFAULT_ORG_UUID]
     ).then(r => r.rows[0]);
 
     const convId = conversation?.id || await pglite.query(
-      `INSERT INTO whatsapp_conversations (whatsapp_id, organization_id, channel) VALUES ($1, 'default', 'INBOUND')
+      `INSERT INTO whatsapp_conversations (whatsapp_id, organization_id, channel) VALUES ($1, $2, 'INBOUND')
        RETURNING id`,
-      [identity?.id]
+      [identity?.id, DEFAULT_ORG_UUID]
     ).then(r => r.rows[0]?.id);
 
     const content = message.text?.body || '';

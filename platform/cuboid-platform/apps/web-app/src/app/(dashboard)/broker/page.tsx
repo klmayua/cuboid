@@ -87,7 +87,7 @@ export default function BrokerDashboardPage() {
     async function load() {
       try {
         const [ratesRes, brokerRes, notifRes, trustRes, leadsRes, dealsRes] = await Promise.all([
-          fetch('/api/market/ticker').then((r) => r.json()),
+          fetch('/api/market/published-rates').then((r) => r.json()),
           fetch(`/api/broker?organizationId=${orgId}`).then((r) => r.json()),
           user?.id ? fetch(`/api/notifications?userId=${user.id}&organizationId=${orgId}`).then((r) => r.json()) : Promise.resolve({ success: true, data: [] }),
           fetch(`/api/trust?organizationId=${orgId}`).then((r) => r.json()),

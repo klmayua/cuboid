@@ -103,12 +103,18 @@ export async function GET(req: Request) {
       return NextResponse.json({ success: true, data: result, requestId: `req_${Date.now()}`, timestamp: new Date().toISOString() });
     }
     if (action === 'deskStats') {
-      const result = getMockBdcDeskStats();
-      return NextResponse.json({ success: true, data: result, requestId: `req_${Date.now()}`, timestamp: new Date().toISOString() });
+      if (shouldUseMockData()) {
+        return NextResponse.json({ success: true, mock: true, data: getMockBdcDeskStats(), requestId: `req_${Date.now()}`, timestamp: new Date().toISOString() });
+      }
+      const desks = await getBdcDesks(orgId);
+      return NextResponse.json({ success: true, data: desks, requestId: `req_${Date.now()}`, timestamp: new Date().toISOString() });
     }
     if (action === 'dailyStats') {
-      const result = getMockBdcDailyStats();
-      return NextResponse.json({ success: true, data: result, requestId: `req_${Date.now()}`, timestamp: new Date().toISOString() });
+      if (shouldUseMockData()) {
+        return NextResponse.json({ success: true, mock: true, data: getMockBdcDailyStats(), requestId: `req_${Date.now()}`, timestamp: new Date().toISOString() });
+      }
+      const analytics = await getBdcAnalytics(orgId);
+      return NextResponse.json({ success: true, data: analytics, requestId: `req_${Date.now()}`, timestamp: new Date().toISOString() });
     }
 
     const result = await getBdcDashboard(orgId);

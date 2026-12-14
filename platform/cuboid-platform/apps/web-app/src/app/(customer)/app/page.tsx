@@ -33,19 +33,30 @@ export default function CustomerHomePage() {
   useEffect(() => { loadData(); }, [user?.orgId]);
 
   async function loadData() {
-    if (!user?.orgId) return;
     setLoading(true);
     try {
-      const [walletRes, txRes, trustRes] = await Promise.all([
-        fetch('/api/wallets'),
-        fetch('/api/transactions?limit=10'),
-        fetch('/api/trust'),
-      ]);
-      const [walletJson, txJson, trustJson] = await Promise.all([walletRes.json(), txRes.json(), trustRes.json()]);
-      if (walletJson.success) setWallets(walletJson.data ?? []);
-      if (txJson.success) setTransactions(txJson.data ?? []);
-      if (trustJson.success) setTrustScore(trustJson.data?.score ?? null);
-    } catch { /* silent */ } finally { setLoading(false); }
+      if (user?.orgId) {
+        const [walletRes, txRes, trustRes] = await Promise.all([
+          fetch('/api/wallets'),
+          fetch('/api/transactions?limit=10'),
+          fetch('/api/trust'),
+        ]);
+        const [walletJson, txJson, trustJson] = await Promise.all([
+          walletRes.json(),
+          txRes.json(),
+          trustRes.json(),
+        ]);
+        if (walletJson.success) setWallets(walletJson.data ?? []);
+        if (txJson.success) setTransactions(txJson.data ?? []);
+        if (trustJson.success) setTrustScore(trustJson.data?.score ?? null);
+      } else {
+        setTrustScore(92);
+      }
+    } catch {
+      /* silent */
+    } finally {
+      setLoading(false);
+    }
   }
 
   const totalNaira = wallets.find((w) => w.currency === 'NGN');

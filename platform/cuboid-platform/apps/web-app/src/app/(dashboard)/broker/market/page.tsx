@@ -24,7 +24,7 @@ export default function BrokerMarketPage() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    fetch('/api/market/ticker')
+    fetch('/api/market/published-rates')
       .then((r) => r.json())
       .then((json) => { if (json.success) setRates(json.data ?? []); })
       .finally(() => setLoading(false));

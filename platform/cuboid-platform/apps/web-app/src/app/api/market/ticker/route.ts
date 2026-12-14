@@ -14,7 +14,7 @@ export async function GET() {
       timestamp: new Date().toISOString(),
       deprecated: true,
       migration: '/api/market/published-rates',
-    }, { status: 410 });
+    });
   } catch (error) {
     if (shouldUseMockData()) {
       const rates = getMockRates();

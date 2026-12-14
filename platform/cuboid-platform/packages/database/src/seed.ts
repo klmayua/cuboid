@@ -1,22 +1,18 @@
-import { PrismaClient, MarketRegion, QuoteSide, QuoteStatus, UserRole, OrgType } from '@prisma/client';
+import { PrismaClient, MarketRegion, UserRole, OrgType } from '@prisma/client';
 
 const prisma = new PrismaClient();
-
-const CURRENCIES = ['USD', 'NGN', 'GBP', 'EUR', 'KES', 'GHS', 'ZAR', 'AED'];
 
 const PAIRS = [
   { base: 'USD', quote: 'NGN', symbol: 'USD_NGN' },
   { base: 'GBP', quote: 'NGN', symbol: 'GBP_NGN' },
   { base: 'EUR', quote: 'NGN', symbol: 'EUR_NGN' },
-  { base: 'USD', quote: 'KES', symbol: 'USD_KES' },
-  { base: 'USD', quote: 'GHS', symbol: 'USD_GHS' },
-  { base: 'USD', quote: 'ZAR', symbol: 'USD_ZAR' },
+  { base: 'CAD', quote: 'NGN', symbol: 'CAD_NGN' },
+  { base: 'AED', quote: 'NGN', symbol: 'AED_NGN' },
 ];
 
 async function seed() {
-  console.log('Seeding CUBOID database...');
+  console.log('Seeding CUBOID Nigerian FX database...');
 
-  // Seed currency pairs
   for (const pair of PAIRS) {
     await prisma.currencyPair.upsert({
       where: { symbol: pair.symbol },
@@ -29,24 +25,51 @@ async function seed() {
       },
     });
   }
-  console.log(`Seeded ${PAIRS.length} currency pairs.`);
 
-  // Seed a root organization for system operations
   const rootOrg = await prisma.organization.upsert({
     where: { slug: 'cuboid-system' },
     update: {},
     create: {
-      name: 'CUBOID System',
+      id: '11111111-1111-4111-8111-111111111101',
+      name: 'Ikeja FX Broker Desk',
       slug: 'cuboid-system',
-      type: OrgType.PARTNER,
+      type: OrgType.BROKER,
       country: 'NG',
       city: 'Lagos',
       verificationStatus: 'APPROVED',
     },
   });
-  console.log(`Seeded root organization: ${rootOrg.id}`);
 
-  // Seed system rate source
+  await prisma.organization.upsert({
+    where: { slug: 'abbuffx-bdc-lagos' },
+    update: {},
+    create: {
+      id: '11111111-1111-4111-8111-111111111102',
+      name: 'Abbufx BDC Ltd (CBN Tier 2)',
+      slug: 'abbuffx-bdc-lagos',
+      type: OrgType.BDC,
+      country: 'NG',
+      city: 'Lagos',
+      verificationStatus: 'APPROVED',
+      trustScore: 96,
+    },
+  });
+
+  await prisma.organization.upsert({
+    where: { slug: 'trurate-global-tier1' },
+    update: {},
+    create: {
+      id: '11111111-1111-4111-8111-111111111103',
+      name: 'Trurate Global BDC Ltd (CBN Tier 1)',
+      slug: 'trurate-global-tier1',
+      type: OrgType.BDC,
+      country: 'NG',
+      city: 'Lagos',
+      verificationStatus: 'APPROVED',
+      trustScore: 98,
+    },
+  });
+
   await prisma.rateSource.upsert({
     where: { id: '00000000-0000-0000-0000-000000000001' },
     update: {},
@@ -54,30 +77,27 @@ async function seed() {
       id: '00000000-0000-0000-0000-000000000001',
       organizationId: rootOrg.id,
       type: 'PLATFORM',
-      label: 'CUBOID Aggregate',
+      label: 'CUBOID Nigeria Aggregate',
       trustWeight: 1.0,
       active: true,
     },
   });
-  console.log('Seeded system rate source.');
 
-  // Seed sample FX rates for Lagos
   const pairs = await prisma.currencyPair.findMany();
-  const sampleRates = [
-    { buy: 1517.50, sell: 1520.00, spread: 2.50 },
-    { buy: 1923.80, sell: 1928.00, spread: 4.20 },
-    { buy: 1645.25, sell: 1649.00, spread: 3.75 },
-    { buy: 129.45, sell: 129.80, spread: 0.35 },
-    { buy: 12.80, sell: 13.10, spread: 0.30 },
-    { buy: 18.50, sell: 18.85, spread: 0.35 },
-  ];
+  const sampleRates: Record<string, { buy: number; sell: number; spread: number }> = {
+    USD_NGN: { buy: 1514.0, sell: 1528.0, spread: 14.0 },
+    GBP_NGN: { buy: 1922.0, sell: 1942.0, spread: 20.0 },
+    EUR_NGN: { buy: 1605.0, sell: 1622.0, spread: 17.0 },
+    CAD_NGN: { buy: 1082.0, sell: 1098.0, spread: 16.0 },
+    AED_NGN: { buy: 412.0, sell: 418.0, spread: 6.0 },
+  };
 
-  for (let i = 0; i < pairs.length; i++) {
-    const rate = sampleRates[i] ?? { buy: 1.0, sell: 1.0, spread: 0 };
+  for (const p of pairs) {
+    const rate = sampleRates[p.symbol] ?? { buy: 1514.0, sell: 1528.0, spread: 14.0 };
     await prisma.fxRate.create({
       data: {
         organizationId: rootOrg.id,
-        pairId: pairs[i].id,
+        pairId: p.id,
         region: MarketRegion.LAGOS,
         buyRate: rate.buy,
         sellRate: rate.sell,
@@ -86,9 +106,8 @@ async function seed() {
       },
     });
   }
-  console.log(`Seeded ${pairs.length} FX rates for Lagos.`);
 
-  console.log('Seed complete.');
+  console.log('Seed complete for Nigerian BDC & Broker network.');
 }
 
 seed()

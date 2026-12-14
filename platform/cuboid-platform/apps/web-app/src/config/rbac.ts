@@ -1,40 +1,33 @@
 import type { UserRole } from '@/features/auth';
 
-// ============================================================================
-// ROLE-BASED ACCESS CONTROL CONFIGURATION
-// ============================================================================
-// This is the single source of truth for all role permissions.
-// DO NOT hardcode role checks elsewhere — import from this file.
-// ============================================================================
-
 export const ROLE_ROUTE_ACCESS: Record<UserRole, string[]> = {
   PUBLIC: ['/signin', '/signup', '/forgot-password', '/reset-password', '/verify'],
-  USER: ['/app', '/wallets', '/transfer', '/escrow', '/beneficiaries', '/merchants', '/trust', '/notifications', '/support', '/settings', '/activity', '/dashboard'],
-  BROKER: ['/broker', '/dashboard', '/trust', '/notifications', '/support', '/settings', '/activity'],
-  BDC_OPERATOR: ['/bdc', '/dashboard', '/trust', '/notifications', '/support', '/settings', '/activity'],
-  TREASURY: ['/treasury', '/dashboard', '/trust', '/notifications', '/support', '/settings', '/activity'],
-  COMPLIANCE: ['/compliance', '/dashboard', '/trust', '/notifications', '/support', '/settings', '/activity'],
-  ADMIN: ['/ops', '/ops/orchestration', '/ops/whatsapp', '/dashboard', '/trust', '/notifications', '/support', '/settings', '/activity', '/analytics'],
-  SUPER_ADMIN: ['/admin', '/dashboard', '/trust', '/notifications', '/support', '/settings', '/activity'],
-  REGULATOR: ['/regulator', '/dashboard', '/trust', '/notifications', '/support', '/settings', '/activity'],
-  MANAGER: ['/ops', '/dashboard', '/trust', '/notifications', '/support', '/settings', '/activity'],
-  ANALYST: ['/treasury', '/dashboard', '/trust', '/notifications', '/support', '/settings', '/activity'],
-  PARTNER: ['/broker', '/dashboard', '/trust', '/notifications', '/support', '/settings', '/activity'],
+  USER: ['/app', '/trade', '/quotes', '/deals', '/nearest-bdc', '/wallets', '/transfer', '/escrow', '/beneficiaries', '/merchants', '/trust', '/notifications', '/support', '/settings', '/activity', '/dashboard'],
+  BROKER: ['/trade', '/quotes', '/clients', '/deals', '/broker', '/nearest-bdc', '/escrow', '/beneficiaries', '/dashboard', '/trust', '/notifications', '/support', '/settings', '/activity'],
+  BDC_OPERATOR: ['/bdc', '/trade', '/quotes', '/deals', '/nearest-bdc', '/dashboard', '/trust', '/notifications', '/support', '/settings', '/activity'],
+  TREASURY: ['/treasury', '/bdc', '/trade', '/quotes', '/deals', '/dashboard', '/trust', '/notifications', '/support', '/settings', '/activity'],
+  COMPLIANCE: ['/bdc/compliance', '/ops', '/deals', '/dashboard', '/trust', '/notifications', '/support', '/settings', '/activity'],
+  ADMIN: ['/ops', '/ops/orchestration', '/ops/whatsapp', '/bdc', '/trade', '/quotes', '/deals', '/dashboard', '/trust', '/notifications', '/support', '/settings', '/activity'],
+  SUPER_ADMIN: ['/ops', '/bdc', '/broker', '/trade', '/quotes', '/clients', '/deals', '/treasury', '/dashboard', '/trust', '/notifications', '/support', '/settings', '/activity'],
+  REGULATOR: ['/bdc/compliance', '/dashboard', '/trust', '/notifications', '/support', '/settings', '/activity'],
+  MANAGER: ['/ops', '/bdc', '/deals', '/dashboard', '/trust', '/notifications', '/support', '/settings', '/activity'],
+  ANALYST: ['/treasury', '/broker/market', '/dashboard', '/trust', '/notifications', '/support', '/settings', '/activity'],
+  PARTNER: ['/trade', '/quotes', '/clients', '/deals', '/broker', '/nearest-bdc', '/dashboard', '/trust', '/notifications', '/support', '/settings', '/activity'],
 };
 
 export const ROLE_DEFAULT_REDIRECT: Record<UserRole, string> = {
   PUBLIC: '/signin',
   USER: '/app',
-  BROKER: '/broker',
+  BROKER: '/trade',
   BDC_OPERATOR: '/bdc',
   TREASURY: '/treasury',
-  COMPLIANCE: '/compliance',
+  COMPLIANCE: '/bdc/compliance',
   ADMIN: '/ops',
-  SUPER_ADMIN: '/admin',
-  REGULATOR: '/regulator',
+  SUPER_ADMIN: '/trade',
+  REGULATOR: '/bdc/compliance',
   MANAGER: '/ops',
   ANALYST: '/treasury',
-  PARTNER: '/broker',
+  PARTNER: '/trade',
 };
 
 export interface SidebarItem {
@@ -45,51 +38,37 @@ export interface SidebarItem {
 }
 
 export const SIDEBAR_NAV_ITEMS: SidebarItem[] = [
-  { icon: 'LayoutDashboard', label: 'Dashboard', href: '/dashboard', roles: ['USER', 'BROKER', 'BDC_OPERATOR', 'TREASURY', 'COMPLIANCE', 'ADMIN', 'SUPER_ADMIN', 'REGULATOR', 'MANAGER', 'ANALYST', 'PARTNER'] },
+  { icon: 'MessageSquare', label: 'Chat-to-Trade', href: '/trade', roles: ['USER', 'BROKER', 'BDC_OPERATOR', 'TREASURY', 'ADMIN', 'SUPER_ADMIN', 'PARTNER'] },
+  { icon: 'Receipt', label: 'Quick Quotes', href: '/quotes', roles: ['USER', 'BROKER', 'BDC_OPERATOR', 'TREASURY', 'ADMIN', 'SUPER_ADMIN', 'PARTNER'] },
   { icon: 'Briefcase', label: 'Broker OS', href: '/broker', roles: ['BROKER', 'PARTNER'] },
-  { icon: 'Building', label: 'BDC OS', href: '/bdc', roles: ['BDC_OPERATOR'] },
-  { icon: 'Send', label: 'Move Value', href: '/transfer', roles: ['USER'] },
-  { icon: 'ArrowLeftRight', label: 'Convert', href: '/convert', roles: ['USER', 'BROKER', 'BDC_OPERATOR'] },
-  { icon: 'MapPin', label: 'Find BDC', href: '/nearest-bdc', roles: ['USER'] },
-  { icon: 'Wallet', label: 'Wallets', href: '/wallets', roles: ['USER'] },
-  { icon: 'HeartHandshake', label: 'Escrow', href: '/escrow', roles: ['USER', 'BROKER'] },
-  { icon: 'Users', label: 'Beneficiaries', href: '/beneficiaries', roles: ['USER', 'BROKER'] },
-  { icon: 'Store', label: 'Merchants', href: '/merchants', roles: ['USER'] },
-  { icon: 'Building2', label: 'Treasury', href: '/treasury', roles: ['TREASURY'] },
+  { icon: 'Users', label: 'Client CRM', href: '/clients', roles: ['BROKER', 'PARTNER'] },
+  { icon: 'Building', label: 'BDC Desk OS', href: '/bdc', roles: ['BDC_OPERATOR', 'TREASURY', 'ADMIN'] },
+  { icon: 'ShieldCheck', label: '24h & FXBT Compliance', href: '/bdc/compliance', roles: ['BDC_OPERATOR', 'COMPLIANCE', 'REGULATOR', 'ADMIN'] },
+  { icon: 'MapPin', label: 'Licensed BDCs', href: '/nearest-bdc', roles: ['USER', 'BROKER', 'PARTNER', 'BDC_OPERATOR'] },
+  { icon: 'HeartHandshake', label: 'Light Escrow', href: '/escrow', roles: ['USER', 'BROKER', 'BDC_OPERATOR'] },
+  { icon: 'Building2', label: 'Treasury', href: '/treasury', roles: ['TREASURY', 'ANALYST'] },
   { icon: 'Smartphone', label: 'Customer App', href: '/app', roles: ['USER'] },
-  { icon: 'Activity', label: 'Ops', href: '/ops', roles: ['ADMIN'] },
-  { icon: 'LineChart', label: 'Analytics', href: '/analytics', roles: ['TREASURY', 'ADMIN', 'SUPER_ADMIN'] },
-  { icon: 'Activity', label: 'Activity', href: '/activity', roles: ['USER', 'BROKER', 'BDC_OPERATOR', 'TREASURY', 'COMPLIANCE', 'ADMIN', 'SUPER_ADMIN', 'REGULATOR'] },
+  { icon: 'Activity', label: 'Ops & WhatsApp', href: '/ops/whatsapp', roles: ['ADMIN', 'MANAGER'] },
+  { icon: 'LineChart', label: 'Market Watch', href: '/broker/market', roles: ['BROKER', 'BDC_OPERATOR', 'TREASURY', 'ANALYST'] },
 ];
 
 export const SIDEBAR_BOTTOM_ITEMS: SidebarItem[] = [
-  { icon: 'Shield', label: 'Trust', href: '/trust', roles: ['USER', 'BROKER', 'BDC_OPERATOR', 'TREASURY', 'COMPLIANCE', 'ADMIN', 'SUPER_ADMIN', 'REGULATOR'] },
-  { icon: 'Bell', label: 'Notifications', href: '/notifications', roles: ['USER', 'BROKER', 'BDC_OPERATOR', 'TREASURY', 'COMPLIANCE', 'ADMIN', 'SUPER_ADMIN', 'REGULATOR'] },
-  { icon: 'HelpCircle', label: 'Support', href: '/support', roles: ['USER', 'BROKER', 'BDC_OPERATOR', 'TREASURY', 'COMPLIANCE', 'ADMIN', 'SUPER_ADMIN', 'REGULATOR'] },
-  { icon: 'Settings', label: 'Settings', href: '/settings', roles: ['USER', 'BROKER', 'BDC_OPERATOR', 'TREASURY', 'COMPLIANCE', 'ADMIN', 'SUPER_ADMIN', 'REGULATOR'] },
+  { icon: 'Shield', label: 'Trust & Ladder', href: '/trust', roles: ['USER', 'BROKER', 'BDC_OPERATOR', 'TREASURY', 'COMPLIANCE', 'ADMIN', 'SUPER_ADMIN', 'REGULATOR', 'PARTNER'] },
+  { icon: 'Bell', label: 'Notifications', href: '/notifications', roles: ['USER', 'BROKER', 'BDC_OPERATOR', 'TREASURY', 'COMPLIANCE', 'ADMIN', 'SUPER_ADMIN', 'REGULATOR', 'PARTNER'] },
+  { icon: 'HelpCircle', label: 'Support', href: '/support', roles: ['USER', 'BROKER', 'BDC_OPERATOR', 'TREASURY', 'COMPLIANCE', 'ADMIN', 'SUPER_ADMIN', 'REGULATOR', 'PARTNER'] },
+  { icon: 'Settings', label: 'Settings', href: '/settings', roles: ['USER', 'BROKER', 'BDC_OPERATOR', 'TREASURY', 'COMPLIANCE', 'ADMIN', 'SUPER_ADMIN', 'REGULATOR', 'PARTNER'] },
 ];
 
-/**
- * Check if a route is accessible by a given role.
- * Always returns true for SUPER_ADMIN.
- */
 export function isRouteAllowed(role: UserRole, pathname: string): boolean {
   if (role === 'SUPER_ADMIN') return true;
-
   const allowedPrefixes = ROLE_ROUTE_ACCESS[role] ?? [];
   return allowedPrefixes.some((prefix) => pathname.startsWith(prefix));
 }
 
-/**
- * Get the default redirect path for a role.
- */
 export function getRoleDefaultRedirect(role: UserRole): string {
-  return ROLE_DEFAULT_REDIRECT[role] ?? '/dashboard';
+  return ROLE_DEFAULT_REDIRECT[role] ?? '/trade';
 }
 
-/**
- * Filter sidebar items by role.
- */
 export function getSidebarItemsForRole(role: UserRole): {
   nav: SidebarItem[];
   bottom: SidebarItem[];
