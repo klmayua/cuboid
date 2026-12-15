@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
   MessageSquare,
+  MessageSquareText,
   Receipt,
   Users,
   Building2,
@@ -38,6 +39,7 @@ const ROLE_ICON: Record<UserRole, React.ComponentType<{ className?: string }>> =
 };
 
 const DESKTOP_NAV = [
+  { label: 'Customer Exchange', href: '/app/customer', icon: Wallet },
   { label: 'Chat-to-Trade', href: '/app/trade', icon: MessageSquare },
   { label: 'Quick Quotes', href: '/app/quotes', icon: Receipt },
   { label: 'Client CRM', href: '/app/clients', icon: Users },
@@ -60,28 +62,43 @@ export function CuboidShell({ children }: { children: React.ReactNode }) {
     toggleBalanceMask,
     toggleHighContrastFieldMode,
     openInstallModal,
+    openConcierge,
   } = useCuboidOs();
 
   const [rolesDrawerOpen, setRolesDrawerOpen] = useState(false);
 
   const isBdcMode = user.role === 'BDC_OPERATOR' || user.role === 'TREASURY' || user.role === 'ADMIN';
+  const isCustomerMode = user.role === 'USER';
 
-  const mobileTabs = isBdcMode
+  const mobileTabs: {
+    label: string;
+    href?: string;
+    action?: 'concierge';
+    icon: React.ComponentType<{ className?: string }>;
+    primary?: boolean;
+  }[] = isCustomerMode
+    ? [
+        { label: 'Exchange', href: '/app/customer', icon: Wallet },
+        { label: 'Escrow', href: '/app/deals/deal-ng-9001', icon: ShieldCheck },
+        { label: 'Chat', action: 'concierge', icon: MessageSquareText, primary: true },
+        { label: 'BDCs', href: '/app/bdcs', icon: MapPin },
+      ]
+    : isBdcMode
     ? [
         { label: 'BDC', href: '/app/bdc', icon: Building2 },
         { label: 'Trade', href: '/app/trade', icon: MessageSquare },
         { label: 'FXBT', href: '/app/compliance', icon: ShieldCheck, primary: true },
-        { label: 'Quote', href: '/app/quotes', icon: Receipt },
+        { label: 'Chat', action: 'concierge', icon: MessageSquareText },
       ]
     : [
         { label: 'Trade', href: '/app/trade', icon: MessageSquare },
         { label: 'Clients', href: '/app/clients', icon: Users },
-        { label: 'Quote', href: '/app/quotes', icon: Receipt, primary: true },
-        { label: 'BDCs', href: '/app/bdcs', icon: MapPin },
+        { label: 'Chat', action: 'concierge', icon: MessageSquareText, primary: true },
+        { label: 'Quote', href: '/app/quotes', icon: Receipt },
       ];
 
-  const isActive = (href: string) =>
-    pathname === href || pathname.startsWith(`${href}/`);
+  const isActive = (href?: string) =>
+    Boolean(href && (pathname === href || pathname.startsWith(`${href}/`)));
 
   async function handleSelectPersona(persona: DemoPersona) {
     const dest = await switchPersona(persona);
@@ -90,7 +107,12 @@ export function CuboidShell({ children }: { children: React.ReactNode }) {
   }
 
   async function handleQuickFlip() {
-    const nextRole: UserRole = user.role === 'BDC_OPERATOR' ? 'BROKER' : 'BDC_OPERATOR';
+    const nextRole: UserRole =
+      user.role === 'USER'
+        ? 'BROKER'
+        : user.role === 'BROKER'
+        ? 'BDC_OPERATOR'
+        : 'USER';
     const dest = await switchPersona(nextRole);
     router.push(dest);
   }
@@ -106,7 +128,7 @@ export function CuboidShell({ children }: { children: React.ReactNode }) {
       {/* Desktop Midnight Trust Sidebar (lg >= 768px) */}
       <aside className="hidden lg:flex fixed left-0 top-0 bottom-0 w-64 bg-[#0B1020] border-r border-white/[0.08] p-4 flex-col z-40">
         <div className="mb-4 px-2 flex items-center justify-between">
-          <Link href="/app/trade" className="flex items-center gap-3">
+          <Link href="/" className="flex items-center gap-3">
             <CuboidLogo width={32} height={32} />
             <div>
               <span className="text-base font-bold text-[#F5F8FF] tracking-tight block leading-none">
@@ -120,7 +142,7 @@ export function CuboidShell({ children }: { children: React.ReactNode }) {
         </div>
 
         {/* 5-Role Demo Switcher + Field Controls */}
-        <div className="mb-4 p-2.5 rounded-2xl bg-white/[0.04] border border-white/[0.08] space-y-2">
+        <div className="mb-3.5 p-2.5 rounded-2xl bg-white/[0.04] border border-white/[0.08] space-y-2">
           <label
             htmlFor="desktop-persona-select"
             className="text-[10px] font-mono uppercase tracking-wider text-[#7183A6] block px-1"
@@ -171,6 +193,16 @@ export function CuboidShell({ children }: { children: React.ReactNode }) {
           </div>
         </div>
 
+        {/* Guided Interactive Concierge CTA */}
+        <button
+          type="button"
+          onClick={() => openConcierge()}
+          className="mb-3 w-full min-h-[42px] px-3.5 rounded-2xl bg-gradient-to-r from-[#0A2A66] to-[#123E91] border border-[#5E8DFF]/50 text-xs font-semibold text-white flex items-center gap-2.5 hover:border-[#5E8DFF] cursor-pointer"
+        >
+          <MessageSquareText className="w-4 h-4 text-[#5E8DFF] shrink-0" />
+          <span>Guided FX Chat</span>
+        </button>
+
         <nav className="flex-1 space-y-1 overflow-y-auto pr-1">
           {DESKTOP_NAV.map((item) => {
             const Icon = item.icon;
@@ -179,7 +211,7 @@ export function CuboidShell({ children }: { children: React.ReactNode }) {
               <Link
                 key={item.href}
                 href={item.href}
-                className={`flex items-center gap-3 px-3.5 py-2.5 min-h-[44px] rounded-2xl text-sm transition-colors ${
+                className={`flex items-center gap-3 px-3.5 py-2.5 min-h-[42px] rounded-2xl text-sm transition-colors ${
                   active
                     ? 'bg-[#5E8DFF]/20 text-[#5E8DFF] border border-[#5E8DFF]/35 font-medium'
                     : 'text-[#AAB7D1] hover:text-white hover:bg-white/[0.05]'
@@ -197,25 +229,19 @@ export function CuboidShell({ children }: { children: React.ReactNode }) {
             <button
               type="button"
               onClick={openInstallModal}
-              className="w-full flex items-center gap-2.5 px-3.5 py-2.5 min-h-[42px] rounded-xl text-xs font-medium bg-[#0A2A66]/60 text-[#5E8DFF] border border-[#5E8DFF]/35 hover:bg-[#0A2A66] cursor-pointer"
+              className="w-full flex items-center gap-2.5 px-3.5 py-2.5 min-h-[40px] rounded-xl text-xs font-medium bg-[#0A2A66]/55 text-[#5E8DFF] border border-[#5E8DFF]/35 hover:bg-[#0A2A66] cursor-pointer"
             >
               <Download className="w-4 h-4 shrink-0" />
               <span>Install Cuboid PWA</span>
             </button>
           )}
-          <Link
-            href="/"
-            className="w-full flex items-center gap-2.5 px-3.5 py-2 min-h-[38px] rounded-xl text-xs text-[#AAB7D1] hover:text-white hover:bg-white/[0.05]"
-          >
-            <span>Public Overview</span>
-          </Link>
           <button
             type="button"
             onClick={handleLogout}
             className="w-full flex items-center gap-2.5 px-3.5 py-2 min-h-[38px] rounded-xl text-xs text-[#F31260] hover:bg-[#F31260]/10 cursor-pointer"
           >
             <LogOut className="w-4 h-4 shrink-0" />
-            <span>Sign Out / Switch</span>
+            <span>Sign Out</span>
           </button>
         </div>
       </aside>
@@ -226,7 +252,7 @@ export function CuboidShell({ children }: { children: React.ReactNode }) {
         style={{ paddingTop: 'env(safe-area-inset-top)' }}
       >
         <div className="h-14 px-3.5 flex items-center justify-between gap-2">
-          <Link href="/app/trade" className="flex items-center gap-2.5 min-w-0">
+          <Link href="/" className="flex items-center gap-2.5 min-w-0">
             <CuboidLogo width={28} height={28} />
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
@@ -245,15 +271,11 @@ export function CuboidShell({ children }: { children: React.ReactNode }) {
             <button
               type="button"
               onClick={handleQuickFlip}
-              aria-label="Quick flip between Broker and BDC mode"
-              className={`min-h-[36px] px-2.5 py-1 rounded-full text-[11px] font-medium border inline-flex items-center gap-1 cursor-pointer ${
-                isBdcMode
-                  ? 'bg-[#17C964]/15 text-[#17C964] border-[#17C964]/35'
-                  : 'bg-[#5E8DFF]/15 text-[#5E8DFF] border-[#5E8DFF]/35'
-              }`}
+              aria-label="Cycle role between Customer, Broker, and BDC"
+              className="min-h-[36px] px-2.5 py-1 rounded-full text-[11px] font-medium border inline-flex items-center gap-1 bg-[#5E8DFF]/15 text-[#5E8DFF] border-[#5E8DFF]/35 cursor-pointer"
             >
               <ArrowLeftRight className="w-3 h-3" />
-              <span>{isBdcMode ? 'BDC' : 'Broker'}</span>
+              <span>{user.shortTitle}</span>
             </button>
 
             {!isInstalled && (
@@ -310,14 +332,32 @@ export function CuboidShell({ children }: { children: React.ReactNode }) {
             const Icon = tab.icon;
             const active = isActive(tab.href);
 
-            if (tab.primary) {
+            if (tab.primary && tab.action === 'concierge') {
+              return (
+                <button
+                  key={tab.label}
+                  type="button"
+                  onClick={() => openConcierge()}
+                  className="flex flex-col items-center justify-center -mt-5 min-w-[58px] min-h-[48px] cursor-pointer"
+                >
+                  <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-[#0A2A66] to-[#123E91] border border-[#5E8DFF]/65 shadow-[0_6px_24px_rgba(94,141,255,0.45)] flex items-center justify-center active:scale-95 transition-transform">
+                    <Icon className="w-5 h-5 text-[#F5F8FF]" />
+                  </div>
+                  <span className="text-[10px] font-semibold text-[#5E8DFF] mt-0.5">
+                    {tab.label}
+                  </span>
+                </button>
+              );
+            }
+
+            if (tab.primary && tab.href) {
               return (
                 <Link
                   key={tab.href}
                   href={tab.href}
                   className="flex flex-col items-center justify-center -mt-5 min-w-[58px] min-h-[48px]"
                 >
-                  <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-[#0A2A66] to-[#123E91] border border-[#5E8DFF]/60 shadow-[0_6px_24px_rgba(94,141,255,0.4)] flex items-center justify-center active:scale-95 transition-transform">
+                  <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-[#0A2A66] to-[#123E91] border border-[#5E8DFF]/65 shadow-[0_6px_24px_rgba(94,141,255,0.45)] flex items-center justify-center active:scale-95 transition-transform">
                     <Icon className="w-5 h-5 text-[#F5F8FF]" />
                   </div>
                   <span className="text-[10px] font-semibold text-[#5E8DFF] mt-0.5">
@@ -327,10 +367,24 @@ export function CuboidShell({ children }: { children: React.ReactNode }) {
               );
             }
 
+            if (tab.action === 'concierge') {
+              return (
+                <button
+                  key={tab.label}
+                  type="button"
+                  onClick={() => openConcierge()}
+                  className="flex flex-col items-center justify-center gap-0.5 min-w-[54px] min-h-[48px] px-2 py-1 rounded-xl text-[#AAB7D1] cursor-pointer"
+                >
+                  <Icon className="w-5 h-5" />
+                  <span className="text-[10px] font-medium">{tab.label}</span>
+                </button>
+              );
+            }
+
             return (
               <Link
                 key={tab.href}
-                href={tab.href}
+                href={tab.href!}
                 className={`flex flex-col items-center justify-center gap-0.5 min-w-[54px] min-h-[48px] px-2 py-1 rounded-xl transition-colors ${
                   active ? 'text-[#5E8DFF]' : 'text-[#AAB7D1]'
                 }`}
@@ -355,7 +409,7 @@ export function CuboidShell({ children }: { children: React.ReactNode }) {
         </div>
       </nav>
 
-      {/* Mobile Bottom Sheet: 5-Role Switcher + Install App + Quick Jumps */}
+      {/* Mobile Bottom Sheet: 5-Role Switcher + Guided Chat + Install App */}
       {rolesDrawerOpen && (
         <div
           className="lg:hidden fixed inset-0 z-[75] bg-black/75 backdrop-blur-sm flex items-end"
@@ -365,7 +419,7 @@ export function CuboidShell({ children }: { children: React.ReactNode }) {
           onClick={() => setRolesDrawerOpen(false)}
         >
           <div
-            className="w-full max-h-[86vh] overflow-y-auto rounded-t-[28px] bg-[#0B1020] border-t border-white/[0.12] p-5 space-y-4 shadow-2xl"
+            className="w-full max-h-[88vh] overflow-y-auto rounded-t-[28px] bg-[#0B1020] border-t border-white/[0.12] p-5 space-y-4 shadow-2xl"
             style={{ paddingBottom: 'calc(1.25rem + env(safe-area-inset-bottom))' }}
             onClick={(e) => e.stopPropagation()}
           >
@@ -428,6 +482,18 @@ export function CuboidShell({ children }: { children: React.ReactNode }) {
               })}
             </div>
 
+            <button
+              type="button"
+              onClick={() => {
+                setRolesDrawerOpen(false);
+                openConcierge();
+              }}
+              className="w-full min-h-[48px] px-4 rounded-2xl bg-[#17C964] text-[#05070D] text-sm font-bold flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <MessageSquareText className="w-4 h-4" />
+              Open Guided FX Concierge Chat
+            </button>
+
             {!isInstalled && (
               <button
                 type="button"
@@ -435,7 +501,7 @@ export function CuboidShell({ children }: { children: React.ReactNode }) {
                   setRolesDrawerOpen(false);
                   openInstallModal();
                 }}
-                className="w-full min-h-[48px] px-4 rounded-2xl bg-gradient-to-r from-[#0A2A66] to-[#123E91] border border-[#5E8DFF]/50 text-sm font-semibold text-white flex items-center justify-center gap-2 cursor-pointer"
+                className="w-full min-h-[46px] px-4 rounded-2xl bg-gradient-to-r from-[#0A2A66] to-[#123E91] border border-[#5E8DFF]/50 text-xs font-semibold text-white flex items-center justify-center gap-2 cursor-pointer"
               >
                 <Download className="w-4 h-4 text-[#5E8DFF]" />
                 Install Cuboid PWA
@@ -444,20 +510,20 @@ export function CuboidShell({ children }: { children: React.ReactNode }) {
 
             <div className="grid grid-cols-2 gap-2 text-xs">
               <Link
+                href="/app/customer"
+                onClick={() => setRolesDrawerOpen(false)}
+                className="min-h-[44px] px-3 rounded-2xl bg-white/[0.04] text-[#CBD5E1] flex items-center gap-2"
+              >
+                <Wallet className="w-4 h-4 text-[#00B8D9]" />
+                Customer Portal
+              </Link>
+              <Link
                 href="/app/compliance"
                 onClick={() => setRolesDrawerOpen(false)}
                 className="min-h-[44px] px-3 rounded-2xl bg-white/[0.04] text-[#CBD5E1] flex items-center gap-2"
               >
                 <ShieldCheck className="w-4 h-4 text-[#17C964]" />
                 FXBT &amp; Ladder
-              </Link>
-              <Link
-                href="/app/deals/deal-ng-9001"
-                onClick={() => setRolesDrawerOpen(false)}
-                className="min-h-[44px] px-3 rounded-2xl bg-white/[0.04] text-[#CBD5E1] flex items-center gap-2"
-              >
-                <Receipt className="w-4 h-4 text-[#00B8D9]" />
-                Escrow #9001
               </Link>
               <Link
                 href="/app/bdc"

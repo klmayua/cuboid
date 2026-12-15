@@ -1,2 +1,2 @@
 import { redirect } from 'next/navigation';
-export default function LegacyCustomerRedirect() { redirect('/app/trade'); }
+export default function LegacyCustomerRedirect() { redirect('/app/customer'); }

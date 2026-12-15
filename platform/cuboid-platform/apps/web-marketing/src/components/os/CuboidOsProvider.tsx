@@ -10,10 +10,12 @@ import {
   PlusSquare,
   Smartphone,
   CheckCircle2,
+  MessageSquareText,
 } from 'lucide-react';
 import { DEMO_PERSONAS } from '@/lib/engine/nigerian-fx';
 import type { DemoPersona, UserRole } from '@/lib/engine/types';
 import { flushOfflineDrafts, listOfflineDrafts } from '@/lib/offline-queue';
+import { CuboidConciergeChat } from './CuboidConciergeChat';
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -37,6 +39,9 @@ interface CuboidOsContextValue {
   promptInstall: () => Promise<void>;
   openInstallModal: () => void;
   closeInstallModal: () => void;
+  openConcierge: (seed?: string) => void;
+  closeConcierge: () => void;
+  conciergeOpen: boolean;
   syncNow: () => Promise<void>;
   refreshQueueCount: () => Promise<void>;
 }
@@ -64,6 +69,8 @@ export function CuboidOsProvider({ children }: { children: React.ReactNode }) {
   const [isIos, setIsIos] = useState(false);
   const [showBanner, setShowBanner] = useState(false);
   const [showInstallSheet, setShowInstallSheet] = useState(false);
+  const [conciergeOpen, setConciergeOpen] = useState(false);
+  const [conciergeSeed, setConciergeSeed] = useState<string | null>(null);
 
   const refreshQueueCount = useCallback(async () => {
     const items = await listOfflineDrafts();
@@ -264,6 +271,14 @@ export function CuboidOsProvider({ children }: { children: React.ReactNode }) {
 
   const closeInstallModal = useCallback(() => setShowInstallSheet(false), []);
 
+  const openConcierge = useCallback((seed?: string) => {
+    setShowBanner(false);
+    if (seed) setConciergeSeed(seed);
+    setConciergeOpen(true);
+  }, []);
+
+  const closeConcierge = useCallback(() => setConciergeOpen(false), []);
+
   return (
     <CuboidOsContext.Provider
       value={{
@@ -283,6 +298,9 @@ export function CuboidOsProvider({ children }: { children: React.ReactNode }) {
         promptInstall,
         openInstallModal,
         closeInstallModal,
+        openConcierge,
+        closeConcierge,
+        conciergeOpen,
         syncNow,
         refreshQueueCount,
       }}
@@ -441,6 +459,31 @@ export function CuboidOsProvider({ children }: { children: React.ReactNode }) {
           </div>
         </div>
       )}
+
+      {/* Site-Wide Floating Desktop Concierge Orb (OGAMI pattern) */}
+      {!conciergeOpen && (
+        <button
+          type="button"
+          onClick={() => openConcierge()}
+          aria-label="Open Cuboid FX Interactive Concierge"
+          className="hidden lg:inline-flex fixed bottom-6 right-6 z-[70] items-center gap-2.5 pl-3.5 pr-4 py-3 rounded-full bg-gradient-to-r from-[#0A2A66] to-[#123E91] border border-[#5E8DFF]/60 shadow-[0_12px_36px_rgba(10,42,102,0.75)] text-white text-xs font-semibold hover:scale-[1.03] active:scale-[0.98] transition-transform cursor-pointer"
+        >
+          <span className="relative flex h-2.5 w-2.5">
+            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#17C964] opacity-75" />
+            <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-[#17C964]" />
+          </span>
+          <MessageSquareText className="w-4 h-4 text-[#5E8DFF]" />
+          <span>Ask Cuboid Desk</span>
+        </button>
+      )}
+
+      {/* Global Interactive FX Concierge Chat */}
+      <CuboidConciergeChat
+        isOpen={conciergeOpen}
+        onClose={closeConcierge}
+        seedMessage={conciergeSeed}
+        onSeedConsumed={() => setConciergeSeed(null)}
+      />
     </CuboidOsContext.Provider>
   );
 }

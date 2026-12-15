@@ -98,7 +98,7 @@ export const DEMO_PERSONAS: DemoPersona[] = [
     email: 'demo+customer@cuboid.app',
     phone: '+2348035550104',
     password: 'Cuboid@2026',
-    redirectTo: '/app/trade',
+    redirectTo: '/app/customer',
     accent: '#00B8D9',
     description: 'Verify quotes, upload NIP proof & scan CBN QR receipts',
     complianceRung: 3,
