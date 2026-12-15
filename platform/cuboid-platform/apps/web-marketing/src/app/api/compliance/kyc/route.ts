@@ -33,7 +33,7 @@ export async function POST(req: Request) {
         action: 'KYC_CHECKSUM_VERIFIED',
         entityType: 'KYC',
         entityId: `bvn-${bvn.slice(-4)}`,
-        summary: `Validated BVN ****${bvn.slice(-4)} & NIN ****${nin.slice(-4)} — Rung 3 limits unlocked ($5k/trade)`,
+        summary: `Validated BVN ****${bvn.slice(-4)} & NIN ****${nin.slice(-4)}. Rung 3 limits unlocked ($5k/trade).`,
       });
 
       return NextResponse.json({

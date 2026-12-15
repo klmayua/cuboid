@@ -8,9 +8,12 @@ import {
   X,
   Share,
   PlusSquare,
-  Smartphone,
   CheckCircle2,
   MessageSquareText,
+  Zap,
+  ShieldCheck,
+  Wifi,
+  Loader2,
 } from 'lucide-react';
 import { DEMO_PERSONAS } from '@/lib/engine/nigerian-fx';
 import type { DemoPersona, UserRole } from '@/lib/engine/types';
@@ -22,6 +25,12 @@ interface BeforeInstallPromptEvent extends Event {
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
 }
 
+declare global {
+  interface Window {
+    __cuboidDeferredPrompt?: BeforeInstallPromptEvent | null;
+  }
+}
+
 interface CuboidOsContextValue {
   user: DemoPersona;
   isAuthenticated: boolean;
@@ -30,6 +39,7 @@ interface CuboidOsContextValue {
   isOnline: boolean;
   queuedCount: number;
   isInstalled: boolean;
+  hasNativeInstallPrompt: boolean;
   isIos: boolean;
   switchPersona: (target: DemoPersona | UserRole) => Promise<string>;
   setAuthenticatedUser: (persona: DemoPersona) => void;
@@ -67,7 +77,8 @@ export function CuboidOsProvider({ children }: { children: React.ReactNode }) {
   const [installEvent, setInstallEvent] = useState<BeforeInstallPromptEvent | null>(null);
   const [isInstalled, setIsInstalled] = useState(false);
   const [isIos, setIsIos] = useState(false);
-  const [showBanner, setShowBanner] = useState(false);
+  const [installing, setInstalling] = useState(false);
+  const [justInstalled, setJustInstalled] = useState(false);
   const [showInstallSheet, setShowInstallSheet] = useState(false);
   const [conciergeOpen, setConciergeOpen] = useState(false);
   const [conciergeSeed, setConciergeSeed] = useState<string | null>(null);
@@ -83,7 +94,6 @@ export function CuboidOsProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
-    // Hydrate local preferences & persona
     try {
       const savedUser = localStorage.getItem('cuboid_os_user');
       if (savedUser) {
@@ -99,7 +109,6 @@ export function CuboidOsProvider({ children }: { children: React.ReactNode }) {
       // ignore
     }
 
-    // Reconcile with server cookie session
     fetch('/api/auth/session')
       .then((r) => r.json())
       .then((json) => {
@@ -110,7 +119,6 @@ export function CuboidOsProvider({ children }: { children: React.ReactNode }) {
       })
       .catch(() => undefined);
 
-    // PWA & network listeners
     setIsOnline(typeof navigator !== 'undefined' ? navigator.onLine : true);
     refreshQueueCount();
 
@@ -126,6 +134,11 @@ export function CuboidOsProvider({ children }: { children: React.ReactNode }) {
       navigator.serviceWorker.register('/sw.js').catch(() => undefined);
     }
 
+    // Pick up any early beforeinstallprompt captured before React hydration
+    if (window.__cuboidDeferredPrompt) {
+      setInstallEvent(window.__cuboidDeferredPrompt);
+    }
+
     const handleOnline = () => {
       setIsOnline(true);
       syncNow();
@@ -133,38 +146,36 @@ export function CuboidOsProvider({ children }: { children: React.ReactNode }) {
     const handleOffline = () => setIsOnline(false);
     const handleBeforeInstall = (e: Event) => {
       e.preventDefault();
-      setInstallEvent(e as BeforeInstallPromptEvent);
-      setShowBanner(true);
+      const ev = e as BeforeInstallPromptEvent;
+      window.__cuboidDeferredPrompt = ev;
+      setInstallEvent(ev);
+    };
+    const handleEarlyReady = () => {
+      if (window.__cuboidDeferredPrompt) {
+        setInstallEvent(window.__cuboidDeferredPrompt);
+      }
     };
     const handleInstalled = () => {
       setIsInstalled(true);
+      setJustInstalled(true);
+      setInstalling(false);
       setInstallEvent(null);
-      setShowBanner(false);
-      setShowInstallSheet(false);
+      window.__cuboidDeferredPrompt = null;
+      setTimeout(() => setJustInstalled(false), 4500);
     };
 
     window.addEventListener('online', handleOnline);
     window.addEventListener('offline', handleOffline);
     window.addEventListener('beforeinstallprompt', handleBeforeInstall);
+    window.addEventListener('cuboid:install-ready', handleEarlyReady);
     window.addEventListener('appinstalled', handleInstalled);
-
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    if (!standalone) {
-      try {
-        if (sessionStorage.getItem('cuboid_pwa_dismissed') !== '1') {
-          timer = setTimeout(() => setShowBanner(true), 1400);
-        }
-      } catch {
-        timer = setTimeout(() => setShowBanner(true), 1400);
-      }
-    }
 
     return () => {
       window.removeEventListener('online', handleOnline);
       window.removeEventListener('offline', handleOffline);
       window.removeEventListener('beforeinstallprompt', handleBeforeInstall);
+      window.removeEventListener('cuboid:install-ready', handleEarlyReady);
       window.removeEventListener('appinstalled', handleInstalled);
-      if (timer) clearTimeout(timer);
     };
   }, [refreshQueueCount, syncNow]);
 
@@ -193,7 +204,6 @@ export function CuboidOsProvider({ children }: { children: React.ReactNode }) {
           body: JSON.stringify({ personaId: persona.id, role: persona.role }),
         });
       } catch {
-        // cookie fallback
         document.cookie = `cuboid-demo-session=true; path=/; SameSite=Lax`;
         document.cookie = `cuboid-demo-role=${persona.role}; path=/; SameSite=Lax`;
       }
@@ -236,43 +246,35 @@ export function CuboidOsProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
-  const dismissBanner = useCallback(() => {
-    setShowBanner(false);
-    try {
-      sessionStorage.setItem('cuboid_pwa_dismissed', '1');
-    } catch {
-      // ignore
-    }
-  }, []);
-
   const promptInstall = useCallback(async () => {
-    if (installEvent) {
-      await installEvent.prompt();
-      const choice = await installEvent.userChoice;
-      if (choice.outcome === 'accepted') {
-        setIsInstalled(true);
-        setShowBanner(false);
-        setShowInstallSheet(false);
+    const activeEvent = installEvent || window.__cuboidDeferredPrompt;
+    if (activeEvent) {
+      setInstalling(true);
+      try {
+        await activeEvent.prompt();
+        const choice = await activeEvent.userChoice;
+        if (choice.outcome === 'accepted') {
+          setIsInstalled(true);
+          setJustInstalled(true);
+          setShowInstallSheet(false);
+        }
+      } finally {
+        setInstalling(false);
+        setInstallEvent(null);
+        window.__cuboidDeferredPrompt = null;
       }
-      setInstallEvent(null);
       return;
     }
-    setShowBanner(false);
     setShowInstallSheet(true);
   }, [installEvent]);
 
   const openInstallModal = useCallback(() => {
-    if (installEvent) {
-      void promptInstall();
-      return;
-    }
     setShowInstallSheet(true);
-  }, [installEvent, promptInstall]);
+  }, []);
 
   const closeInstallModal = useCallback(() => setShowInstallSheet(false), []);
 
   const openConcierge = useCallback((seed?: string) => {
-    setShowBanner(false);
     if (seed) setConciergeSeed(seed);
     setConciergeOpen(true);
   }, []);
@@ -289,6 +291,7 @@ export function CuboidOsProvider({ children }: { children: React.ReactNode }) {
         isOnline,
         queuedCount,
         isInstalled,
+        hasNativeInstallPrompt: Boolean(installEvent),
         isIos,
         switchPersona,
         setAuthenticatedUser,
@@ -309,7 +312,7 @@ export function CuboidOsProvider({ children }: { children: React.ReactNode }) {
 
       {/* Offline / Pending Drafts Pill */}
       {(!isOnline || queuedCount > 0) && (
-        <div className="fixed top-16 lg:top-4 left-1/2 -translate-x-1/2 z-[75] flex items-center gap-2 px-3.5 py-2 rounded-full bg-[#10182B]/95 border border-[#F5A524]/45 text-xs text-[#F5F8FF] shadow-lg backdrop-blur-xl">
+        <div className="fixed top-20 lg:top-4 left-1/2 -translate-x-1/2 z-[75] flex items-center gap-2 px-4 py-2 rounded-full bg-[#10182B]/95 border border-[#F5A524]/45 text-xs text-[#F5F8FF] shadow-lg backdrop-blur-xl">
           <WifiOff className="w-3.5 h-3.5 text-[#F5A524]" />
           <span>
             {!isOnline
@@ -320,7 +323,7 @@ export function CuboidOsProvider({ children }: { children: React.ReactNode }) {
             <button
               type="button"
               onClick={syncNow}
-              className="ml-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#5E8DFF]/20 text-[#5E8DFF] hover:bg-[#5E8DFF]/30 font-medium"
+              className="ml-1 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#5E8DFF]/20 text-[#5E8DFF] hover:bg-[#5E8DFF]/30 font-medium cursor-pointer"
             >
               <RefreshCw className="w-3 h-3" />
               Sync
@@ -329,144 +332,139 @@ export function CuboidOsProvider({ children }: { children: React.ReactNode }) {
         </div>
       )}
 
-      {/* Bottom-First Install Cuboid PWA Prompt */}
-      {showBanner && !isInstalled && !showInstallSheet && (
-        <div
-          className="fixed bottom-20 lg:bottom-6 right-3 left-3 lg:left-auto lg:w-96 z-[65] p-4 rounded-[22px] bg-[#0B1020]/95 border border-[#5E8DFF]/45 shadow-[0_14px_45px_rgba(0,0,0,0.75)] backdrop-blur-2xl"
-          style={{ marginBottom: 'env(safe-area-inset-bottom)' }}
-        >
-          <div className="flex items-start justify-between gap-2.5">
-            <div className="flex items-start gap-3">
-              <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-[#0A2A66] to-[#123E91] border border-[#5E8DFF]/40 flex items-center justify-center shrink-0">
-                <Download className="w-4 h-4 text-[#5E8DFF]" />
-              </div>
-              <div>
-                <p className="text-sm font-semibold text-[#F5F8FF]">Install Cuboid FX PWA</p>
-                <p className="text-xs text-[#AAB7D1] mt-0.5 leading-snug">
-                  1-tap home screen launch, offline quote drafts &amp; full-screen mobile trading.
-                </p>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={dismissBanner}
-              aria-label="Dismiss install prompt"
-              className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-xl text-[#AAB7D1] hover:text-white"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
-          <div className="flex items-center gap-2 mt-3">
-            <button
-              type="button"
-              onClick={promptInstall}
-              className="flex-1 min-h-[44px] px-4 py-2 rounded-xl bg-gradient-to-r from-[#0A2A66] to-[#123E91] border border-[#5E8DFF]/50 text-xs font-semibold text-white hover:border-[#5E8DFF] transition-colors cursor-pointer"
-            >
-              {installEvent ? 'Install App Now' : 'Install to Home Screen'}
-            </button>
-            <button
-              type="button"
-              onClick={dismissBanner}
-              className="min-h-[44px] px-3 py-2 rounded-xl bg-white/[0.06] text-xs text-[#AAB7D1] hover:text-white cursor-pointer"
-            >
-              Later
-            </button>
-          </div>
+      {/* Installed Confirmation Toast */}
+      {justInstalled && (
+        <div className="fixed top-20 lg:top-6 left-1/2 -translate-x-1/2 z-[90] flex items-center gap-2.5 px-4 py-2.5 rounded-full bg-[#0B1020] border border-[#17C964]/50 text-xs font-semibold text-[#17C964] shadow-2xl">
+          <CheckCircle2 className="w-4 h-4" />
+          <span>Cuboid FX installed to your home screen.</span>
         </div>
       )}
 
-      {/* Install Instructions Modal / Bottom Sheet */}
+      {/* Optimized Frictionless Install Bottom Sheet */}
       {showInstallSheet && (
         <div
-          className="fixed inset-0 z-[85] bg-black/75 backdrop-blur-sm flex items-end lg:items-center justify-center p-0 lg:p-4"
+          className="fixed inset-0 z-[95] bg-black/80 backdrop-blur-sm flex items-end lg:items-center justify-center p-0 lg:p-6"
           role="dialog"
           aria-modal="true"
-          aria-label="Install Cuboid PWA"
+          aria-label="Install Cuboid FX App"
           onClick={closeInstallModal}
         >
           <div
-            className="w-full lg:max-w-md rounded-t-[28px] lg:rounded-[28px] bg-[#0B1020] border border-[#5E8DFF]/35 p-5 lg:p-6 space-y-4 shadow-2xl"
-            style={{ paddingBottom: 'calc(1.25rem + env(safe-area-inset-bottom))' }}
+            className="w-full lg:max-w-md rounded-t-[30px] lg:rounded-[30px] bg-[#0B1020] border border-white/[0.14] p-6 lg:p-7 space-y-6 shadow-2xl"
+            style={{ paddingBottom: 'calc(1.75rem + env(safe-area-inset-bottom))' }}
             onClick={(e) => e.stopPropagation()}
           >
             <div className="w-10 h-1 rounded-full bg-white/20 mx-auto lg:hidden" />
 
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-[#0A2A66] to-[#123E91] border border-[#5E8DFF]/40 flex items-center justify-center">
-                  <Smartphone className="w-5 h-5 text-[#5E8DFF]" />
+            <div className="flex items-start justify-between gap-4">
+              <div className="flex items-center gap-3.5">
+                <div className="w-14 h-14 rounded-2xl bg-[#0E0E0E] border border-[#5E8DFF]/40 overflow-hidden flex items-center justify-center shadow-inner shrink-0">
+                  <img src="/icons/icon-192.png" alt="Cuboid FX" className="w-full h-full object-contain" />
                 </div>
                 <div>
-                  <h2 className="text-base font-semibold text-white">Install Cuboid FX</h2>
-                  <p className="text-xs text-[#AAB7D1]">
-                    {isInstalled ? 'Installed standalone app' : 'Works offline on Android, iOS & Desktop'}
+                  <h2 className="text-lg font-bold text-white leading-tight">Install Cuboid FX</h2>
+                  <p className="text-xs text-[#AAB7D1] mt-1">
+                    Fast home screen app · Under 2 MB · Free
                   </p>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={closeInstallModal}
-                aria-label="Close install instructions"
-                className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl text-[#AAB7D1] hover:text-white"
+                aria-label="Close install dialog"
+                className="min-w-[40px] min-h-[40px] rounded-xl bg-white/[0.06] flex items-center justify-center text-[#AAB7D1] hover:text-white cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
+            {/* 3 Clean Benefits */}
+            <div className="grid grid-cols-3 gap-2.5 text-center">
+              {[
+                { icon: Zap, label: 'Instant Launch' },
+                { icon: Wifi, label: 'Offline Drafts' },
+                { icon: ShieldCheck, label: 'Full Screen' },
+              ].map((b) => {
+                const Icon = b.icon;
+                return (
+                  <div
+                    key={b.label}
+                    className="p-3 rounded-2xl bg-[#05070D] border border-white/[0.08] flex flex-col items-center gap-1.5"
+                  >
+                    <Icon className="w-4 h-4 text-[#5E8DFF]" />
+                    <span className="text-[11px] font-medium text-[#CBD5E1]">{b.label}</span>
+                  </div>
+                );
+              })}
+            </div>
+
             {isInstalled ? (
-              <div className="p-3.5 rounded-2xl bg-[#17C964]/10 border border-[#17C964]/30 flex items-center gap-2.5 text-xs text-[#17C964]">
+              <div className="p-4 rounded-2xl bg-[#17C964]/10 border border-[#17C964]/35 flex items-center gap-3 text-xs text-[#17C964]">
                 <CheckCircle2 className="w-4 h-4 shrink-0" />
-                <span>Cuboid FX is already running in standalone app mode.</span>
+                <span>Cuboid FX is already installed on this device.</span>
               </div>
             ) : installEvent ? (
-              <button
-                type="button"
-                onClick={promptInstall}
-                className="w-full min-h-[48px] rounded-2xl bg-gradient-to-r from-[#0A2A66] to-[#123E91] border border-[#5E8DFF]/50 text-sm font-semibold text-white cursor-pointer"
-              >
-                Install Cuboid Now (1-Tap)
-              </button>
+              <div className="space-y-3">
+                <button
+                  type="button"
+                  disabled={installing}
+                  onClick={promptInstall}
+                  className="w-full min-h-[52px] rounded-2xl bg-gradient-to-r from-[#0A2A66] to-[#123E91] border border-[#5E8DFF]/60 text-sm font-semibold text-white flex items-center justify-center gap-2 hover:border-[#5E8DFF] cursor-pointer disabled:opacity-60"
+                >
+                  {installing ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <Download className="w-4 h-4 text-[#5E8DFF]" />
+                  )}
+                  {installing ? 'Opening System Installer...' : 'Install Cuboid FX Now'}
+                </button>
+                <p className="text-[11px] text-center text-[#7183A6]">
+                  Uses your browser&apos;s native secure install dialog. Zero app store wait.
+                </p>
+              </div>
+            ) : isIos ? (
+              <div className="space-y-3">
+                <p className="text-xs font-semibold text-white">Install on iPhone or iPad (2 taps):</p>
+                <div className="p-3.5 rounded-2xl bg-[#05070D] border border-white/[0.08] flex items-center gap-3 text-xs text-[#CBD5E1]">
+                  <span className="w-8 h-8 rounded-xl bg-[#5E8DFF]/15 text-[#5E8DFF] flex items-center justify-center shrink-0">
+                    <Share className="w-4 h-4" />
+                  </span>
+                  <span>
+                    1. Tap the <strong>Share</strong> button at the bottom of Safari.
+                  </span>
+                </div>
+                <div className="p-3.5 rounded-2xl bg-[#05070D] border border-white/[0.08] flex items-center gap-3 text-xs text-[#CBD5E1]">
+                  <span className="w-8 h-8 rounded-xl bg-[#17C964]/15 text-[#17C964] flex items-center justify-center shrink-0">
+                    <PlusSquare className="w-4 h-4" />
+                  </span>
+                  <span>
+                    2. Scroll and tap <strong>Add to Home Screen</strong>, then tap <strong>Add</strong>.
+                  </span>
+                </div>
+              </div>
             ) : (
-              <div className="space-y-2.5 text-xs text-[#CBD5E1]">
-                {isIos ? (
-                  <>
-                    <div className="p-3 rounded-2xl bg-white/[0.04] border border-white/[0.08] flex items-center gap-3">
-                      <Share className="w-4 h-4 text-[#5E8DFF] shrink-0" />
-                      <span>
-                        1. Tap the <strong>Share</strong> icon in Safari&apos;s bottom toolbar.
-                      </span>
-                    </div>
-                    <div className="p-3 rounded-2xl bg-white/[0.04] border border-white/[0.08] flex items-center gap-3">
-                      <PlusSquare className="w-4 h-4 text-[#17C964] shrink-0" />
-                      <span>
-                        2. Tap <strong>Add to Home Screen</strong>, then confirm <strong>Add</strong>.
-                      </span>
-                    </div>
-                  </>
-                ) : (
-                  <>
-                    <div className="p-3 rounded-2xl bg-white/[0.04] border border-white/[0.08]">
-                      <strong>Android Chrome:</strong> Tap <strong>⋮</strong> (top-right menu) and tap{' '}
-                      <strong>Install app</strong> or <strong>Add to Home screen</strong>.
-                    </div>
-                    <div className="p-3 rounded-2xl bg-white/[0.04] border border-white/[0.08]">
-                      <strong>Desktop Chrome / Edge:</strong> Click the install icon in the right of your address bar.
-                    </div>
-                  </>
-                )}
+              <div className="space-y-3 text-xs text-[#CBD5E1]">
+                <p className="font-semibold text-white">Install via your browser menu (2 taps):</p>
+                <div className="p-3.5 rounded-2xl bg-[#05070D] border border-white/[0.08]">
+                  <strong>Android Chrome:</strong> Tap <strong>⋮</strong> in the top-right corner and select{' '}
+                  <strong>Install app</strong> or <strong>Add to Home screen</strong>.
+                </div>
+                <div className="p-3.5 rounded-2xl bg-[#05070D] border border-white/[0.08]">
+                  <strong>Desktop Chrome or Edge:</strong> Click the install icon on the right side of the address bar.
+                </div>
               </div>
             )}
           </div>
         </div>
       )}
 
-      {/* Site-Wide Floating Desktop Concierge Orb (OGAMI pattern) */}
+      {/* Site-Wide Floating Desktop Concierge Orb */}
       {!conciergeOpen && (
         <button
           type="button"
           onClick={() => openConcierge()}
           aria-label="Open Cuboid FX Interactive Concierge"
-          className="hidden lg:inline-flex fixed bottom-6 right-6 z-[70] items-center gap-2.5 pl-3.5 pr-4 py-3 rounded-full bg-gradient-to-r from-[#0A2A66] to-[#123E91] border border-[#5E8DFF]/60 shadow-[0_12px_36px_rgba(10,42,102,0.75)] text-white text-xs font-semibold hover:scale-[1.03] active:scale-[0.98] transition-transform cursor-pointer"
+          className="hidden lg:inline-flex fixed bottom-7 right-7 z-[70] items-center gap-2.5 pl-4 pr-5 py-3.5 rounded-full bg-gradient-to-r from-[#0A2A66] to-[#123E91] border border-[#5E8DFF]/60 shadow-[0_14px_40px_rgba(10,42,102,0.75)] text-white text-xs font-semibold hover:scale-[1.03] active:scale-[0.98] transition-transform cursor-pointer"
         >
           <span className="relative flex h-2.5 w-2.5">
             <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#17C964] opacity-75" />

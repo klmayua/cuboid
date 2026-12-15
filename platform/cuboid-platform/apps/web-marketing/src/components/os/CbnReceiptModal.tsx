@@ -34,7 +34,7 @@ export function CbnReceiptModal({
 
   function handleWhatsAppShare() {
     const text = [
-      `*CBN DIGITAL FX RECEIPT — CUBOID*`,
+      `*CBN DIGITAL FX RECEIPT | CUBOID*`,
       `Receipt No: ${deal.receiptNo}`,
       `Licensed BDC: ${deal.bdcName} (${deal.bdcLicenseNo})`,
       `Client: ${deal.customerName}`,

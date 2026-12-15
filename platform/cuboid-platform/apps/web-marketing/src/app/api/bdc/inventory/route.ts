@@ -107,7 +107,7 @@ export async function POST(req: Request) {
       action: 'NFEM_LOT_LOGGED',
       entityType: 'INVENTORY',
       entityId: newLot.id,
-      summary: `Logged ${newLot.available.toLocaleString()} ${newLot.currency} (${newLot.channel}) — 24h CBN resale clock started`,
+      summary: `Logged ${newLot.available.toLocaleString()} ${newLot.currency} (${newLot.channel}). 24h CBN resale clock started.`,
     });
 
     return NextResponse.json({ success: true, data: newLot }, { status: 201 });

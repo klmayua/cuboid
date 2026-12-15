@@ -77,7 +77,7 @@ export default function BdcTowerPage() {
     if (json.success) {
       setNotice(
         json.warning
-          ? `Rate published — ${json.warning}`
+          ? `Rate published. ${json.warning}`
           : `Published ${rateCurrency}/NGN Buy ₦${buyRate} / Sell ₦${sellRate} live to broker network.`
       );
       void loadAll();
@@ -102,7 +102,7 @@ export default function BdcTowerPage() {
     });
     const json = await res.json();
     if (json.success) {
-      setNotice(`Logged ${Number(lotAmount).toLocaleString()} ${lotCurrency} NFEM lot — 24h resale clock started.`);
+      setNotice(`Logged ${Number(lotAmount).toLocaleString()} ${lotCurrency} NFEM lot. 24h resale clock started.`);
       void loadAll();
     }
   }

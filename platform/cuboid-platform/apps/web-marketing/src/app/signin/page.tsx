@@ -106,8 +106,8 @@ export default function SignInPage() {
   }
 
   return (
-    <main className="min-h-screen bg-[#05070D] text-[#F5F8FF] px-4 py-8 lg:py-14 flex flex-col items-center justify-center">
-      <div className="w-full max-w-5xl space-y-8">
+    <main className="min-h-screen bg-[#05070D] text-[#F5F8FF] px-5 py-12 lg:py-20 flex flex-col items-center justify-center">
+      <div className="w-full max-w-5xl space-y-10">
         {/* Brand Header */}
         <div className="text-center space-y-2.5">
           <div className="flex justify-center">

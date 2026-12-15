@@ -87,7 +87,7 @@ export function CuboidConciergeChat({
           {
             id: 'opener',
             role: 'assistant',
-            text: `Hi ${user.name.split(' ')[0]} — I’m Cuboid Desk Concierge. Tell me what FX you need (or tap an option below) and I’ll compare CBN-licensed BDC rates and lock Light Escrow right here.`,
+            text: `Hi ${user.name.split(' ')[0]}. I'm your Cuboid Desk Concierge. Tell me what FX you need, or tap an option below, and I'll compare CBN-licensed BDC rates and lock Light Escrow right here.`,
           },
         ]);
       }, 420);
@@ -131,7 +131,7 @@ export function CuboidConciergeChat({
       if (!json.success || !json.data) {
         setMessages((prev) => [
           ...prev,
-          { id: `e-${Date.now()}`, role: 'assistant', text: 'Quick connection hiccup — tap an option or send that again.' },
+          { id: `e-${Date.now()}`, role: 'assistant', text: 'Quick connection hiccup. Tap an option or send that again.' },
         ]);
         setChips(DEFAULT_CHIPS);
         return;

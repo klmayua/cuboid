@@ -81,7 +81,7 @@ export async function POST(req: Request) {
         data: {
           replies: [
             `Here are today’s live Nigerian desk benchmarks (CBN NFEM Ref: ₦${usd?.nfemRef ?? 1392}):\n• USD/NGN: Buy ₦${usd?.buy ?? 1515} / Sell ₦${usd?.sell ?? 1524}\n• GBP/NGN: Buy ₦${gbp?.buy ?? 1924} / Sell ₦${gbp?.sell ?? 1938}\n• EUR/NGN: Buy ₦${eur?.buy ?? 1607} / Sell ₦${eur?.sell ?? 1619}`,
-            'Which currency would you like to exchange right now? Everything settles inside Cuboid — no leaving the platform.',
+            'Which currency would you like to exchange right now? Everything settles inside Cuboid, with no leaving the platform.',
           ],
           draft,
           chips: ['Buy USD', 'Buy GBP', 'Buy EUR', 'Sell USD'],
@@ -95,7 +95,7 @@ export async function POST(req: Request) {
         data: {
           replies: [
             'Cuboid is non-custodial. Every trade routes strictly through a CBN-licensed Tier 1 (nationwide) or Tier 2 (same-state) BDC desk.',
-            'Once you lock a rate in this chat, Light Escrow verifies your NIBSS NIP Session ID against replay fraud, attaches CBN-required BVN/ID, and signs a scannable QR digital receipt — all without leaving Cuboid.',
+            'Once you lock a rate in this chat, Light Escrow verifies your NIBSS NIP Session ID against replay fraud, attaches CBN-required BVN/ID, and signs a scannable QR digital receipt without leaving Cuboid.',
           ],
           draft,
           chips: ['Buy $5,000 USD', 'Buy £2,500 GBP', 'Check today’s live rates'],
@@ -152,7 +152,7 @@ export async function POST(req: Request) {
     if (/\b(wire|dom|domiciliary|transfer|swift)\b/.test(lower)) draft.channel = 'WIRE_DOM';
     else if (/\b(cash|vault|bills|pickup|physical)\b/.test(lower)) draft.channel = 'CASH';
 
-    // Progressive guided questions (OGAMI style — gather options one step at a time!)
+    // Progressive guided questions (OGAMI style: gather options one step at a time)
     if (!draft.side) draft.side = 'BUY';
 
     if (!draft.currency) {
@@ -160,7 +160,7 @@ export async function POST(req: Request) {
         success: true,
         data: {
           replies: [
-            `Got it — you want to ${draft.side === 'SELL' ? 'sell FX for Naira' : 'buy FX with Naira'}.`,
+            `Got it. You want to ${draft.side === 'SELL' ? 'sell FX for Naira' : 'buy FX with Naira'}.`,
             'Which currency do you need?',
           ],
           draft,
@@ -215,7 +215,7 @@ export async function POST(req: Request) {
         success: true,
         data: {
           replies: [
-            `Great — ${draft.state} corridor selected. How would you like settlement fulfilled?`,
+            `Great. ${draft.state} corridor selected. How would you like settlement fulfilled?`,
           ],
           draft,
           chips: ['Vault Cash Pickup', 'Domiciliary Wire'],

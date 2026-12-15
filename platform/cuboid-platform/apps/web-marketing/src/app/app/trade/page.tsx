@@ -192,7 +192,7 @@ export default function ChatToTradePage() {
       <div className="hidden lg:block p-5 rounded-[24px] bg-white/[0.04] border border-white/[0.12] space-y-4">
         <div className="flex items-center gap-2 text-xs text-[#AAB7D1]">
           <Sparkles className="w-4 h-4 text-[#5E8DFF]" />
-          <span>Natural Language Parser — try &ldquo;selling £3k medical wire Abuja&rdquo; or &ldquo;need $10k SME import Lagos&rdquo;</span>
+          <span>Natural Language Parser: try &ldquo;selling £3k medical wire Abuja&rdquo; or &ldquo;need $10k SME import Lagos&rdquo;</span>
         </div>
 
         <div className="flex gap-2.5">

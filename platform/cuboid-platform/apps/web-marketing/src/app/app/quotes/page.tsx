@@ -122,7 +122,7 @@ export default function QuickQuotesPage() {
       if (!isOnline) {
         await enqueueOfflineDraft({ type: 'QUOTE', endpoint: '/api/quotes', payload });
         await refreshQueueCount();
-        setNotice('Saved offline to IndexedDB queue — auto-syncs once data returns.');
+        setNotice('Saved offline to local queue. It will sync automatically once data returns.');
         return;
       }
 
@@ -152,7 +152,7 @@ export default function QuickQuotesPage() {
   async function handleWhatsApp() {
     if (typeof navigator !== 'undefined' && navigator.share) {
       try {
-        await navigator.share({ title: `Cuboid FX Quote — ${currency}`, text: whatsappText });
+        await navigator.share({ title: `Cuboid FX Quote (${currency})`, text: whatsappText });
         return;
       } catch {
         // fallback
