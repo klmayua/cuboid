@@ -661,59 +661,93 @@ export function runCuboidFallbackEngine(
     };
   }
 
-  // 3. Deep CBN / Nigerian FX Knowledge Q&A (preserves active draft!)
-  if (/\b(tier 1|tier 2|tier one|tier two|recapital|2 billion|500 million|state boundary)\b/.test(lower)) {
+  const isExplicitTradeOrder =
+    /\b(buy|buying|sell|selling|need|want|offload|lock|book)\b/.test(lower) &&
+    (Boolean(draft.currency) || Boolean(draft.amount) || Boolean(extraction.nairaBudgetConverted));
+
+  // 3. Deep CBN / Nigerian FX Knowledge Q&A (preserves active draft! Never hijacks explicit trade orders)
+  if (
+    !isExplicitTradeOrder &&
+    /\b(tier 1|tier 2|tier one|tier two|recapital|2 billion|500 million|state boundary)\b/.test(lower)
+  ) {
     return {
       replies: [
         'Under CBN 2024/2026 BDC guidelines, Tier 1 BDCs hold ₦2 Billion minimum share capital and can settle nationwide across all states (such as Trurate Global BDC and Dula Global BDC).',
         'Tier 2 BDCs hold ₦500 Million share capital and are legally limited to one state with up to 3 branches (such as Abbufx in Lagos, Bergpoint in Kano, and Rivertide in Rivers). Cuboid enforces these boundaries automatically before any rate locks.',
       ],
       draft,
-      chips: hasActiveDraft ? [resumeChip, "Check today's live rates", 'What documents do I need?'] : ['Buy $5,000 USD Lagos', "Check today's live rates", 'How does Light Escrow work?'],
+      chips: hasActiveDraft
+        ? [resumeChip, "Check today's live rates", 'What documents do I need?']
+        : ['Buy $5,000 USD Lagos', "Check today's live rates", 'How does Light Escrow work?'],
     };
   }
 
-  if (/\b(document|documents|doc|kyc|bvn|nin|passport|pta|bta|form a|form m|cap|limit|requirement)\b/.test(lower) && !/\b(buy|sell|need)\b/.test(lower)) {
+  if (
+    !isExplicitTradeOrder &&
+    /\b(document|documents|doc|docs|kyc|bvn|nin|passport|form a|form m|cap|caps|limit|limits|requirement|requirements|what do i need|needed for|eligible|eligibility)\b/.test(
+      lower
+    )
+  ) {
     return {
       replies: [
         'Every CBN-compliant BDC settlement requires your 11-digit BVN plus a valid NIN or International Passport. Here are the standard purpose caps and docs:\n• School Fees (P01): up to $10,000 with admission letter and school invoice\n• Medical (P02): up to $5,000 with hospital referral or invoice\n• PTA (P03): $4,000/quarter with passport, visa, and return ticket\n• BTA (P04): $5,000/quarter with CAC, invitation letter, and visa\n• SME Import (P05): supplier invoice and company TIN',
         'On Cuboid, you upload KYC once inside Light Escrow and your scannable CBN QR receipt is signed immediately upon release.',
       ],
       draft,
-      chips: hasActiveDraft ? [resumeChip, 'How does Light Escrow work?', 'Buy $5,000 USD Lagos'] : ['Buy $5,000 USD school fees Lagos', 'Buy £2,500 GBP medical Lagos', "Check today's live rates"],
+      chips: hasActiveDraft
+        ? [resumeChip, 'How does Light Escrow work?', 'Buy $5,000 USD Lagos']
+        : ['Buy $5,000 USD school fees Lagos', 'Buy £2,500 GBP medical Lagos', "Check today's live rates"],
     };
   }
 
-  if (/\b(escrow|safe|scam|fake alert|nip|tranche|5m|5 million|replay|fraud|custodial|hold my money)\b/.test(lower)) {
+  if (
+    !isExplicitTradeOrder &&
+    !extraction.nairaBudgetConverted &&
+    /\b(escrow|safe|scam|fake alert|nip|tranche|replay|fraud|custodial|hold my money)\b/.test(lower)
+  ) {
     return {
       replies: [
         'Cuboid is strictly non-custodial. We never hold or pool your Naira or FX; funds move directly between you and a verified CBN-licensed BDC bank account.',
         'For large tickets above Nigeria\'s ₦5M single-transfer NIP cap, Light Escrow lets you attach split tranches. Every 30-digit NIBSS NIP Session ID is checked globally to block fake/reused screenshots (HTTP 409) and flag third-party sender mismatches before FX releases.',
       ],
       draft,
-      chips: hasActiveDraft ? [resumeChip, 'What documents do I need?', 'Start Over'] : ['Buy $5,000 USD Lagos', 'Track my active deals', "Check today's live rates"],
+      chips: hasActiveDraft
+        ? [resumeChip, 'What documents do I need?', 'Start Over']
+        : ['Buy $5,000 USD Lagos', 'Track my active deals', "Check today's live rates"],
     };
   }
 
-  if (/\b(24h|24 hour|nfem|efems|clock|rebalance|inter-bdc|goaml|fxbt)\b/.test(lower)) {
+  if (
+    !isExplicitTradeOrder &&
+    /\b(24h|24 hour|nfem|efems|clock|rebalance|inter-bdc|goaml|fxbt)\b/.test(lower)
+  ) {
     return {
       replies: [
         'CBN requires licensed BDCs to clear NFEM-sourced FX inventory within 24 hours and submit daily FXBT returns plus NFIU goAML CTRs/STRs.',
         'Cuboid tracks every vault batch with a live 24-hour countdown clock (Green >12h, Amber <6h, Red <2h), lets desks rebalance stock via Inter-BDC trading, and compiles 1-click CBN FXBT CSV and NFIU goAML XML directly from settled escrow tickets.',
       ],
       draft,
-      chips: hasActiveDraft ? [resumeChip, "Check today's live rates", 'Tier 1 vs Tier 2 BDCs'] : ['Buy $5,000 USD Lagos', "Check today's live rates", 'How does the Compliance Ladder work?'],
+      chips: hasActiveDraft
+        ? [resumeChip, "Check today's live rates", 'Tier 1 vs Tier 2 BDCs']
+        : ['Buy $5,000 USD Lagos', "Check today's live rates", 'How does the Compliance Ladder work?'],
     };
   }
 
-  if (/\b(ladder|rung|broker|umbrella|bofia|fee|fees|charge|pricing|cost|commission|partner)\b/.test(lower)) {
+  if (
+    !isExplicitTradeOrder &&
+    /\b(ladder|rung|broker|umbrella|bofia|platform fee|your fee|service fee|charge|pricing|cost|commission|partner)\b/.test(
+      lower
+    )
+  ) {
     return {
       replies: [
         'Retail customers pay ₦0 platform fee on Cuboid; the firm BDC rate shown is final. For licensed BDCs, the management suite runs $20 to $100/month with 0.15% to 0.30% B2B settlement fees.',
         'Independent field brokers climb our 5-Rung Compliance Ladder: Rung 2 (Phone OTP quote tools), Rung 3 (NIN/BVN Verified, $5k/trade cap), Rung 4 (BOFIA s.57(1) Authorized Agent Umbrella under a sponsoring BDC, $50k/trade cap), up to Rung 5 (Licensed BDC).',
       ],
       draft,
-      chips: hasActiveDraft ? [resumeChip, "Check today's live rates"] : ['Buy $5,000 USD Lagos', 'Tier 1 vs Tier 2 BDCs', 'How does Light Escrow work?'],
+      chips: hasActiveDraft
+        ? [resumeChip, "Check today's live rates"]
+        : ['Buy $5,000 USD Lagos', 'Tier 1 vs Tier 2 BDCs', 'How does Light Escrow work?'],
     };
   }
 
