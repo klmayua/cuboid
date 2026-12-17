@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { useCuboidOs } from '@/components/os/CuboidOsProvider';
 import { NIGERIAN_BANKS, CBN_PURPOSE_CODES } from '@/lib/engine/nigerian-fx';
+import { getClientDeal, upsertClientDeal } from '@/lib/client-deals';
 import type { DealRecord } from '@/lib/engine/types';
 import { CbnReceiptModal } from '@/components/os/CbnReceiptModal';
 
@@ -50,23 +51,48 @@ export default function DealLightEscrowPage() {
   const [idType, setIdType] = useState<'NIN' | 'PASSPORT' | 'DRIVERS_LICENSE'>('NIN');
   const [idNumber, setIdNumber] = useState('');
 
+  function freshNipCode() {
+    const rand = String(Math.floor(100000000000 + Math.random() * 899999999999));
+    return `000013261217153000${rand}`;
+  }
+
+  function hydrateFormFromDeal(d: DealRecord) {
+    setDeal(d);
+    upsertClientDeal(d);
+    const paid = d.tranches.reduce((s, t) => s + t.amountNgn, 0);
+    const remaining = Math.max(0, d.totalNgn - paid);
+    setAmountNgn(String(remaining > 0 ? Math.min(remaining, 5000000) : d.totalNgn));
+    setNipSessionId((prev) => (prev && prev.length >= 12 ? prev : freshNipCode()));
+    setSenderName(d.customerName);
+    setBvn(d.customerBvn || '22345678910');
+    setTin(d.customerTin || '10492837-0001');
+    setIdType(d.customerIdType || 'NIN');
+    setIdNumber(d.customerIdNumber || '64829103847');
+  }
+
   async function loadDeal() {
     setLoading(true);
     try {
       const res = await fetch(`/api/deals/${id}`);
       const json = await res.json();
       if (json.success && json.data) {
-        const d = json.data as DealRecord;
-        setDeal(d);
-        const paid = d.tranches.reduce((s, t) => s + t.amountNgn, 0);
-        const remaining = Math.max(0, d.totalNgn - paid);
-        setAmountNgn(String(remaining > 0 ? Math.min(remaining, 5000000) : d.totalNgn));
-        setSenderName(d.customerName);
-        setBvn(d.customerBvn || '22345678910');
-        setTin(d.customerTin || '10492837-0001');
-        setIdType(d.customerIdType || 'NIN');
-        setIdNumber(d.customerIdNumber || '64829103847');
+        hydrateFormFromDeal(json.data as DealRecord);
+        return;
       }
+
+      // Cross-Lambda serverless resilience: hydrate from client deal ledger if server cold-started
+      const localDeal = getClientDeal(id);
+      if (localDeal) {
+        hydrateFormFromDeal(localDeal);
+        void fetch(`/api/deals/${id}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'hydrate', dealSnapshot: localDeal }),
+        }).catch(() => undefined);
+      }
+    } catch {
+      const localDeal = getClientDeal(id);
+      if (localDeal) hydrateFormFromDeal(localDeal);
     } finally {
       setLoading(false);
     }
@@ -84,14 +110,28 @@ export default function DealLightEscrowPage() {
       const res = await fetch(`/api/deals/${id}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...payload, actor: `${user.name} (${user.shortTitle})` }),
+        body: JSON.stringify({
+          ...payload,
+          actor: `${user.name} (${user.shortTitle})`,
+          dealSnapshot: deal,
+        }),
       });
       const json = await res.json();
       if (!json.success) {
         setNotice({ type: 'err', text: json.message || 'Action rejected' });
         return false;
       }
-      setDeal(json.data);
+      const updated = json.data as DealRecord;
+      setDeal(updated);
+      upsertClientDeal(updated);
+
+      if (payload.action === 'uploadProof') {
+        const paid = updated.tranches.reduce((s, t) => s + t.amountNgn, 0);
+        const remaining = Math.max(0, updated.totalNgn - paid);
+        setAmountNgn(String(remaining > 0 ? Math.min(remaining, 5000000) : 0));
+        setNipSessionId(freshNipCode());
+      }
+
       if (json.warning) {
         setNotice({ type: 'warn', text: json.warning });
       } else {
@@ -107,8 +147,7 @@ export default function DealLightEscrowPage() {
   }
 
   function generateFreshNip() {
-    const rand = String(Math.floor(100000000000 + Math.random() * 899999999999));
-    setNipSessionId(`000013261215153000${rand}`);
+    setNipSessionId(freshNipCode());
   }
 
   if (loading) {
@@ -468,7 +507,13 @@ export default function DealLightEscrowPage() {
             disabled={busy}
             onClick={async () => {
               const ok = await postAction(
-                { action: 'deliverFx' },
+                {
+                  action: 'deliverFx',
+                  customerBvn: bvn,
+                  customerTin: tin,
+                  customerIdType: idType,
+                  customerIdNumber: idNumber,
+                },
                 'FX released & CBN QR Digital Receipt signed!'
               );
               if (ok) setShowReceipt(true);

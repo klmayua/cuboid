@@ -103,7 +103,7 @@ export function CuboidChatHeroPhone() {
                 <span className="w-2 h-2 rounded-full bg-[#17C964] absolute -bottom-0.5 -right-0.5" />
               </div>
               <div>
-                <p className="text-xs font-bold text-white leading-tight">Cuboid Desk Live</p>
+                <p className="text-xs font-bold text-white leading-tight">Oga&apos;mi · Cuboid Desk AI</p>
                 <p className="text-[10px] text-[#CBD5E1]">CBN-Licensed · Settles in ~8m</p>
               </div>
             </div>

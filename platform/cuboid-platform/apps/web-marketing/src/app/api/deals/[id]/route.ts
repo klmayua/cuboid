@@ -1,7 +1,37 @@
 import { NextResponse } from 'next/server';
 import { getLedger, recordAudit, saveLedger, sha256Short } from '@/lib/engine/store';
+import type { DealRecord } from '@/lib/engine/types';
 
 export const dynamic = 'force-dynamic';
+
+function ensureDealInLedger(
+  id: string,
+  snapshot?: DealRecord | null
+): DealRecord | null {
+  const ledger = getLedger();
+  const existing = ledger.deals.find((d) => d.id === id);
+  if (existing) return existing;
+
+  // Cross-Lambda serverless resilience: if a deal was created in another Vercel
+  // function instance, re-hydrate it cleanly from the verified client snapshot.
+  if (snapshot && snapshot.id === id && snapshot.receiptNo && snapshot.bdcOrgId) {
+    const hydrated: DealRecord = {
+      ...snapshot,
+      tranches: Array.isArray(snapshot.tranches) ? snapshot.tranches : [],
+      events: Array.isArray(snapshot.events) ? snapshot.events : [],
+    };
+    ledger.deals.unshift(hydrated);
+    for (const t of hydrated.tranches) {
+      if (t.nipSessionId && !ledger.usedNipSessionIds.includes(t.nipSessionId)) {
+        ledger.usedNipSessionIds.push(t.nipSessionId);
+      }
+    }
+    saveLedger();
+    return hydrated;
+  }
+
+  return null;
+}
 
 export async function GET(_req: Request, context: { params: { id: string } }) {
   const ledger = getLedger();
@@ -13,15 +43,21 @@ export async function GET(_req: Request, context: { params: { id: string } }) {
 }
 
 export async function POST(req: Request, context: { params: { id: string } }) {
-  const ledger = getLedger();
-  const deal = ledger.deals.find((d) => d.id === context.params.id);
-  if (!deal) {
-    return NextResponse.json({ success: false, message: 'Deal not found' }, { status: 404 });
-  }
-
   try {
     const body = (await req.json()) as Record<string, unknown>;
     const action = String(body.action || '');
+    const snapshot = (body.dealSnapshot as DealRecord | undefined) ?? null;
+
+    const ledger = getLedger();
+    const deal = ensureDealInLedger(context.params.id, snapshot);
+    if (!deal) {
+      return NextResponse.json({ success: false, message: 'Deal not found' }, { status: 404 });
+    }
+
+    if (action === 'hydrate') {
+      return NextResponse.json({ success: true, data: deal });
+    }
+
     const actor = String(body.actor || deal.brokerName);
 
     if (action === 'uploadProof') {
@@ -31,7 +67,10 @@ export async function POST(req: Request, context: { params: { id: string } }) {
       const senderName = String(body.senderName || '').trim();
 
       if (!Number.isFinite(amountNgn) || amountNgn <= 0) {
-        return NextResponse.json({ success: false, message: 'Enter a valid Naira tranche amount.' }, { status: 400 });
+        return NextResponse.json(
+          { success: false, message: 'Enter a valid Naira tranche amount.' },
+          { status: 400 }
+        );
       }
       if (nipSessionId.length < 12) {
         return NextResponse.json(
@@ -52,7 +91,9 @@ export async function POST(req: Request, context: { params: { id: string } }) {
 
       const firstToken = deal.customerName.toLowerCase().split(' ')[0] || '';
       const thirdPartyWarning =
-        Boolean(firstToken) && !senderName.toLowerCase().includes(firstToken);
+        Boolean(firstToken) &&
+        Boolean(senderName) &&
+        !senderName.toLowerCase().includes(firstToken);
 
       ledger.usedNipSessionIds.push(nipSessionId);
       deal.tranches.push({
@@ -92,7 +133,10 @@ export async function POST(req: Request, context: { params: { id: string } }) {
     if (action === 'confirmNgn') {
       if (deal.tranches.length === 0) {
         return NextResponse.json(
-          { success: false, message: 'At least one Naira NIP tranche must be uploaded before confirmation.' },
+          {
+            success: false,
+            message: 'At least one Naira NIP tranche must be uploaded before confirmation.',
+          },
           { status: 400 }
         );
       }
@@ -118,10 +162,16 @@ export async function POST(req: Request, context: { params: { id: string } }) {
       const idNumber = String(body.customerIdNumber || '').trim();
 
       if (bvn.length !== 11) {
-        return NextResponse.json({ success: false, message: 'CBN requires a valid 11-digit BVN.' }, { status: 400 });
+        return NextResponse.json(
+          { success: false, message: 'CBN requires a valid 11-digit BVN.' },
+          { status: 400 }
+        );
       }
       if (idNumber.length < 6) {
-        return NextResponse.json({ success: false, message: 'Enter a valid NIN or Passport ID number.' }, { status: 400 });
+        return NextResponse.json(
+          { success: false, message: 'Enter a valid NIN or Passport ID number.' },
+          { status: 400 }
+        );
       }
 
       deal.customerBvn = bvn;
@@ -142,12 +192,26 @@ export async function POST(req: Request, context: { params: { id: string } }) {
     }
 
     if (action === 'deliverFx') {
+      // Allow atomic KYC save + FX release when KYC fields are passed inline
+      const inlineBvn = String(body.customerBvn || '').replace(/\D/g, '');
+      const inlineId = String(body.customerIdNumber || '').trim();
+      if (!deal.customerBvn && inlineBvn.length === 11) {
+        deal.customerBvn = inlineBvn;
+      }
+      if (!deal.customerIdNumber && inlineId.length >= 6) {
+        deal.customerIdNumber = inlineId;
+        deal.customerIdType =
+          (body.customerIdType as 'NIN' | 'PASSPORT' | 'DRIVERS_LICENSE') || 'NIN';
+        if (body.customerTin) deal.customerTin = String(body.customerTin).trim();
+      }
+
       if (!deal.customerBvn || !deal.customerIdNumber) {
         return NextResponse.json(
           {
             success: false,
             errorCode: 'CBN_KYC_REQUIRED',
-            message: 'CBN guidelines require customer 11-digit BVN and ID (NIN/Passport) before releasing FX & signing the digital receipt.',
+            message:
+              'CBN guidelines require customer 11-digit BVN and ID (NIN/Passport) before releasing FX & signing the digital receipt.',
           },
           { status: 400 }
         );

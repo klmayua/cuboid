@@ -471,7 +471,7 @@ export function CuboidOsProvider({ children }: { children: React.ReactNode }) {
             <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-[#17C964]" />
           </span>
           <MessageSquareText className="w-4 h-4 text-[#5E8DFF]" />
-          <span>Ask Cuboid Desk</span>
+          <span>Ask Oga&apos;mi AI</span>
         </button>
       )}
 

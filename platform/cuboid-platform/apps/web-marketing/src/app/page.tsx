@@ -43,73 +43,73 @@ const ROLE_ICON: Record<UserRole, React.ComponentType<{ className?: string }>> =
 const PROBLEMS = [
   {
     num: '01',
-    title: 'Chasing rates across five chats.',
-    desc: 'By the time somebody replies with a price, the rate has moved ₦15 and you still do not know who holds clean notes.',
+    title: 'Bank FX queues or WhatsApp guesswork.',
+    desc: 'Commercial banks control official EFEMS/Form A windows with days-long delays, pushing 70% to 80% of tuition, medical, and SME demand into unverified WhatsApp chats.',
   },
   {
     num: '02',
-    title: 'Fake NIP alerts and replay scams.',
-    desc: 'Reused bank transfer screenshots and third-party senders drain millions from brokers and desks every month.',
+    title: 'Fake NIP alerts and third-party scams.',
+    desc: 'Reused NIBSS transfer screenshots and mismatched third-party senders drain millions from brokers and BDC vaults every month.',
   },
   {
     num: '03',
-    title: 'Unlicensed middlemen and BOFIA risk.',
-    desc: 'Under CBN rules, every FX deal must settle through a verified Tier 1 nationwide or same-state Tier 2 licensed BDC.',
+    title: 'Post-recapitalization CBN Tier 1 & 2 rules.',
+    desc: 'Recapitalized ₦2B Tier 1 nationwide and ₦500M Tier 2 single-state BDCs face strict boundary enforcement, BVN/NIN capture, and zero-tolerance BOFIA scrutiny.',
   },
   {
     num: '04',
-    title: '24-hour NFEM resale pressure.',
-    desc: 'Licensed BDCs must clear NFEM stock within 24 hours while still typing FXBT and NFIU goAML returns by hand.',
+    title: '24-hour NFEM clock and manual filing.',
+    desc: 'Licensed desks must clear NFEM allocations within 24 hours while still keying daily CBN FXBT returns and NFIU goAML reports into Excel by hand.',
   },
 ];
 
 const OUTCOMES = [
   {
-    title: 'Guided FX Concierge right on the page',
-    desc: 'Tell Cuboid what you need, or tap quick options. It gathers currency, amount, CBN purpose, state, and cash or wire delivery in seconds without ever sending you off-platform.',
+    title: 'Embedded OgaChat AI Desk right inside Cuboid',
+    desc: 'Powered by OGAMI AI. Ask any CBN or rate question, type "$5k school fees Lagos" or "₦5m to USD", compare firm BDC offers, and settle end-to-end without ever leaving Cuboid.',
   },
   {
-    title: 'Verified CBN-licensed BDCs only',
-    desc: 'Tier 1 nationwide (₦2B) and Tier 2 single-state (₦500M) rules are checked automatically before any rate locks.',
+    title: 'Verified CBN Tier 1 and Tier 2 BDCs only',
+    desc: 'Every trade routes strictly through a verified ₦2B Tier 1 nationwide or ₦500M Tier 2 same-state licensed BDC with automatic geographic compliance.',
   },
   {
-    title: '4-step Non-Custodial Light Escrow',
-    desc: 'Split ₦5M NIP transfers, 30-digit NIBSS Session ID replay blocking, and instant third-party sender alerts.',
+    title: '4-step Non-Custodial Light Escrow & NIP Shield',
+    desc: 'Split transfers across Nigeria\'s ₦5M NIP cap, block duplicate 30-digit NIBSS Session IDs (HTTP 409), and flag third-party senders before FX releases.',
   },
   {
     title: 'Scannable QR CBN Digital Receipts',
-    desc: 'Every settled trade signs an ISO QR receipt linking BDC license, BVN/ID KYC, NIP proof, and a SHA-256 audit hash.',
+    desc: 'Every settled deal signs an ISO QR receipt linking BDC license, customer BVN/NIN KYC, NIP proof, and a SHA-256 tamper-evident audit hash.',
   },
   {
-    title: 'Live 24-hour NFEM stock countdowns',
-    desc: 'Green (>12h), Amber (<6h), and Red (<2h) vault clocks with 1-tap Inter-BDC rebalancing and broker quote broadcasts.',
+    title: 'Live 24-hour NFEM vault clocks & Inter-BDC trading',
+    desc: 'Green (>12h), Amber (<6h), and Red (<2h) inventory countdowns let BDCs rebalance excess USD/GBP/EUR across licensed desks before expiry.',
   },
   {
     title: '1-click CBN FXBT CSV and NFIU goAML XML',
-    desc: 'Regulatory files compile straight from settled escrow records with zero duplicate data entry.',
+    desc: 'Regulatory packets compile directly from settled Light Escrow records so BDC compliance teams eliminate hours of manual spreadsheet entry.',
   },
 ];
 
 const FAQS = [
   {
-    q: 'Do I have to leave Cuboid or move to WhatsApp to exchange FX?',
-    a: 'No. Cuboid’s built-in interactive Concierge collects your currency, amount, CBN purpose, state, and cash or wire preference right here, shows live CBN-licensed BDC offers, locks your rate for 20 minutes, verifies your NIP transfer, and signs your QR receipt end-to-end.',
+    q: 'Do I have to leave Cuboid or move to WhatsApp to complete an exchange?',
+    a: 'No. Our embedded OgaChat AI Desk (powered by OGAMI) answers your CBN and rate questions, gathers currency, amount, purpose, state, and cash or wire delivery, shows live CBN-licensed BDC offers, locks your rate for 20 minutes, verifies your NIP transfer, and signs your QR receipt inside Cuboid.',
   },
   {
-    q: 'Does Cuboid hold or custody my Naira or Dollars?',
-    a: 'Never. Cuboid is a non-custodial coordination and Light Escrow verification network. Funds settle directly between verified participants and CBN-licensed Tier 1 or Tier 2 BDC desks.',
+    q: 'Why use Cuboid instead of a commercial bank or an informal WhatsApp broker?',
+    a: 'Banks prioritize corporate EFEMS flows and tie retail buyers up in multi-day Form A queues, while WhatsApp brokers offer zero rate transparency, zero receipt, and high fake-alert risk. Cuboid delivers WhatsApp-speed execution (~8 minutes median) strictly through verified CBN-licensed BDCs with non-custodial Light Escrow.',
   },
   {
-    q: 'How does Cuboid stop fake bank transfer screenshots?',
-    a: 'Every Naira transfer tranche requires a unique NIBSS NIP Session ID. Our backend checks every Session ID across the entire ledger, blocks duplicates with HTTP 409, and flags third-party sender name mismatches before FX is released.',
+    q: 'Does Cuboid hold or custody my Naira or foreign currency?',
+    a: 'Never. Cuboid is a non-custodial FX coordination and verification network. Naira settles directly to the CBN-licensed BDC bank account while Light Escrow verifies your 30-digit NIBSS NIP Session ID against replay fraud.',
   },
   {
-    q: 'How do independent field brokers operate legally on Cuboid?',
-    a: 'Through our 5-Rung Progressive Compliance Ladder. Brokers start with quote and client tools at Rung 2, verify BVN/NIN at Rung 3, and activate a BOFIA s.57(1) Authorized Agent Umbrella under a sponsoring CBN-licensed BDC at Rung 4.',
+    q: 'How do independent FX brokers operate compliantly on Cuboid?',
+    a: 'Through our 5-Rung Progressive Compliance Ladder. Brokers start with quote and client CRM tools at Rung 2, verify NIN/BVN at Rung 3 ($5k/trade), and activate a BOFIA s.57(1) Authorized Agent Umbrella under a sponsoring CBN-licensed BDC at Rung 4 ($50k/trade).',
   },
   {
     q: 'Can I install Cuboid on my iPhone or Android phone?',
-    a: 'Yes. Tap Install App in the top bar or Menu sheet to add Cuboid FX to your home screen with offline quote drafts, mobile bottom-first navigation, privacy masking, and outdoor sun contrast mode.',
+    a: 'Yes. Tap Install App in the top bar or Menu sheet to add Cuboid FX to your home screen with instant launch, offline quote drafts, privacy balance masking, and mobile bottom-first navigation.',
   },
 ];
 
@@ -278,16 +278,16 @@ export default function HomePage() {
             <div className="lg:col-span-7 space-y-7">
               <span className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#0A2A66]/55 border border-[#5E8DFF]/35 text-[11px] font-mono text-[#5E8DFF] uppercase tracking-wider">
                 <ShieldCheck className="w-3.5 h-3.5" />
-                Nigeria&apos;s CBN-Licensed FX Network
+                Nigeria&apos;s Non-Bank FX Desk · OgaChat AI
               </span>
 
-              <h1 className="text-[36px] sm:text-5xl lg:text-[58px] font-bold tracking-tight text-white leading-[1.06]">
-                Lock your FX rate in 60 seconds.{' '}
-                <span className="text-[#5E8DFF]">Settle inside Cuboid.</span>
+              <h1 className="text-[36px] sm:text-5xl lg:text-[56px] font-bold tracking-tight text-white leading-[1.06]">
+                Skip bank FX queues and WhatsApp chaos.{' '}
+                <span className="text-[#5E8DFF]">Settle with licensed BDCs in minutes.</span>
               </h1>
 
               <p className="text-base lg:text-lg text-[#AAB7D1] max-w-xl leading-relaxed">
-                No chasing prices across five chats. Our guided Concierge gathers your exact FX order, matches verified CBN Tier 1 and Tier 2 BDC desks live, verifies your NIBSS NIP transfer against replay fraud, and signs a scannable QR receipt.
+                Banks dominate official EFEMS windows while 70% of retail FX still moves blindly on WhatsApp. Our embedded OgaChat AI Desk checks live CBN Tier 1 and Tier 2 BDC liquidity, locks firm rates in 60 seconds, blocks fake NIP screenshots, and signs your scannable CBN QR receipt inside Cuboid.
               </p>
 
               <div className="flex flex-col sm:flex-row gap-3.5 pt-2">
@@ -399,10 +399,13 @@ export default function HomePage() {
                 </p>
                 <button
                   type="button"
-                  onClick={() => openConcierge(`Buy $2,500 ${selectedCurr} Lagos`)}
+                  onClick={() => {
+                    const sym = selectedCurr === 'GBP' ? '£' : selectedCurr === 'EUR' ? '€' : '$';
+                    openConcierge(`Buy ${sym}2,500 ${selectedCurr} Lagos`);
+                  }}
                   className="text-[11px] font-semibold text-[#17C964] inline-flex items-center gap-1 hover:underline cursor-pointer"
                 >
-                  Lock in Chat <ArrowRight className="w-3 h-3" />
+                  Lock in OgaChat <ArrowRight className="w-3 h-3" />
                 </button>
               </div>
             </div>

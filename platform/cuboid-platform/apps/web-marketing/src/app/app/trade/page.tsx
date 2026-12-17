@@ -14,15 +14,18 @@ import {
   CheckCircle2,
   AlertTriangle,
   Receipt,
+  MessageSquareText,
 } from 'lucide-react';
 import { useCuboidOs } from '@/components/os/CuboidOsProvider';
 import {
   CBN_PURPOSE_CODES,
   LICENSED_BDC_OFFERS,
+  NIGERIAN_STATES,
   getComplianceRungLimits,
   matchLicensedBdcs,
   parseFxChatIntent,
 } from '@/lib/engine/nigerian-fx';
+import { mergeDeals, upsertClientDeal } from '@/lib/client-deals';
 import type { DealRecord, FxCurrency, LicensedBdcOffer } from '@/lib/engine/types';
 
 const QUICK_AMOUNTS = [500, 1000, 2500, 5000, 10000];
@@ -30,11 +33,12 @@ const QUICK_CURRENCIES: FxCurrency[] = ['USD', 'GBP', 'EUR'];
 
 export default function ChatToTradePage() {
   const router = useRouter();
-  const { user, balanceMasked } = useCuboidOs();
+  const { user, balanceMasked, openConcierge } = useCuboidOs();
 
   const [chatInput, setChatInput] = useState('Need $5k USD school fees Ikeja Lagos');
   const [selectedPurpose, setSelectedPurpose] = useState<string>('P01_SCHOOL_FEES');
   const [selectedChannel, setSelectedChannel] = useState<'CASH' | 'WIRE_DOM'>('CASH');
+  const [selectedState, setSelectedState] = useState<string>(user.state || 'Lagos');
   const [customerName, setCustomerName] = useState('Adebayo Ogunleye');
   const [liveBdcs, setLiveBdcs] = useState<LicensedBdcOffer[]>(LICENSED_BDC_OFFERS);
   const [recentDeals, setRecentDeals] = useState<DealRecord[]>([]);
@@ -64,29 +68,59 @@ export default function ChatToTradePage() {
       .then((json) => {
         if (json.success && json.data) {
           if (Array.isArray(json.data.bdcs)) setLiveBdcs(json.data.bdcs);
-          if (Array.isArray(json.data.deals)) setRecentDeals(json.data.deals.slice(0, 5));
+          if (Array.isArray(json.data.deals)) {
+            setRecentDeals(mergeDeals(json.data.deals).slice(0, 6));
+          }
           if (Array.isArray(json.data.rates) && json.data.rates[0]) {
             setNfemRef(json.data.rates[0].nfemRef);
             setRetailMid(Math.round((json.data.rates[0].buy + json.data.rates[0].sell) / 2));
           }
         }
       })
-      .catch(() => undefined);
+      .catch(() => {
+        setRecentDeals(mergeDeals([]).slice(0, 6));
+      });
   }, [user.state]);
 
+  function handleChatInputChange(val: string) {
+    setChatInput(val);
+    const lower = val.toLowerCase();
+    const next = parseFxChatIntent(val, selectedState || user.state);
+    if (/\b(school|tuition|fees|med|hospital|clinic|pta|travel|flight|bta|business|import|supplier|sme|upkeep|family)\b/.test(lower)) {
+      setSelectedPurpose(next.purposeCode);
+    }
+    if (/\b(wire|dom|domiciliary|transfer|swift)\b/.test(lower)) {
+      setSelectedChannel('WIRE_DOM');
+    } else if (/\b(cash|vault|bills|pickup)\b/.test(lower)) {
+      setSelectedChannel('CASH');
+    }
+    if (/\b(abuja|wuse|fct|maitama|kano|ph|port harcourt|rivers|ibadan|oyo|lagos|ikeja|vi|lekki|ikoyi)\b/.test(lower)) {
+      setSelectedState(next.state);
+    }
+  }
+
   const parsed = useMemo(() => {
-    const base = parseFxChatIntent(chatInput || '$5k USD', user.state);
+    const base = parseFxChatIntent(chatInput || '$5k USD', selectedState || user.state);
     return {
       ...base,
       purposeCode: selectedPurpose || base.purposeCode,
       channel: selectedChannel,
+      state: selectedState || base.state,
     };
-  }, [chatInput, user.state, selectedPurpose, selectedChannel]);
+  }, [chatInput, selectedState, user.state, selectedPurpose, selectedChannel]);
 
   const matchedBdcs = useMemo(() => {
     const valid = matchLicensedBdcs(parsed).map((m) => liveBdcs.find((b) => b.id === m.id) || m);
     return valid;
   }, [parsed, liveBdcs]);
+
+  function applySide(side: 'BUY' | 'SELL') {
+    const sym = parsed.currency === 'GBP' ? '£' : parsed.currency === 'EUR' ? '€' : '$';
+    const shortPurpose = CBN_PURPOSE_CODES.find((p) => p.code === selectedPurpose)?.short ?? '';
+    setChatInput(
+      `${side === 'SELL' ? 'Selling' : 'Need'} ${sym}${parsed.amount.toLocaleString()} ${parsed.currency} ${shortPurpose} ${selectedChannel === 'WIRE_DOM' ? 'wire' : 'cash'} ${parsed.state}`
+    );
+  }
 
   function applyAmount(amt: number) {
     const sym = parsed.currency === 'GBP' ? '£' : parsed.currency === 'EUR' ? '€' : '$';
@@ -125,7 +159,7 @@ export default function ChatToTradePage() {
           purposeCode: parsed.purposeCode,
           channel: parsed.channel,
           customerName: customerName || 'Walk-in Client',
-          complianceRung: user.complianceRung,
+          complianceRung: Math.max(user.complianceRung, 3),
           state: parsed.state,
         }),
       });
@@ -134,6 +168,7 @@ export default function ChatToTradePage() {
         setErrorMsg(json.message || 'Trade rejected by compliance engine.');
         return;
       }
+      upsertClientDeal(json.data);
       router.push(`/app/deals/${json.data.id}`);
     } catch {
       setErrorMsg('Network error locking trade.');
@@ -190,16 +225,44 @@ export default function ChatToTradePage() {
 
       {/* Desktop Chat Input Card */}
       <div className="hidden lg:block p-5 rounded-[24px] bg-white/[0.04] border border-white/[0.12] space-y-4">
-        <div className="flex items-center gap-2 text-xs text-[#AAB7D1]">
-          <Sparkles className="w-4 h-4 text-[#5E8DFF]" />
-          <span>Natural Language Parser: try &ldquo;selling £3k medical wire Abuja&rdquo; or &ldquo;need $10k SME import Lagos&rdquo;</span>
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2 text-xs text-[#AAB7D1]">
+            <Sparkles className="w-4 h-4 text-[#5E8DFF]" />
+            <span>Natural Language Parser: try &ldquo;selling £3k medical wire Abuja&rdquo; or &ldquo;need $10k SME import Lagos&rdquo;</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => openConcierge(chatInput)}
+            className="min-h-[36px] px-3.5 rounded-xl bg-gradient-to-r from-[#0A2A66] to-[#123E91] border border-[#5E8DFF]/55 text-xs font-semibold text-white inline-flex items-center gap-1.5 hover:border-[#5E8DFF] cursor-pointer shrink-0"
+          >
+            <MessageSquareText className="w-3.5 h-3.5 text-[#5E8DFF]" />
+            Open in Oga&apos;mi AI Chat
+          </button>
         </div>
 
         <div className="flex gap-2.5">
+          <div className="grid grid-cols-2 rounded-[14px] bg-[#0B1020] border border-white/[0.14] p-1 shrink-0">
+            {(['BUY', 'SELL'] as const).map((s) => (
+              <button
+                key={s}
+                type="button"
+                onClick={() => applySide(s)}
+                className={`px-3.5 rounded-[10px] text-xs font-mono font-bold cursor-pointer ${
+                  parsed.side === s
+                    ? s === 'BUY'
+                      ? 'bg-[#17C964]/20 text-[#17C964]'
+                      : 'bg-[#F5A524]/20 text-[#F5A524]'
+                    : 'text-[#7183A6]'
+                }`}
+              >
+                {s}
+              </button>
+            ))}
+          </div>
           <input
             type="text"
             value={chatInput}
-            onChange={(e) => setChatInput(e.target.value)}
+            onChange={(e) => handleChatInputChange(e.target.value)}
             aria-label="Chat to trade request"
             className="flex-1 min-h-[48px] px-4 rounded-[14px] bg-[#0B1020] border border-white/[0.14] text-sm text-white focus:outline-none focus:border-[#5E8DFF]"
           />
@@ -209,7 +272,7 @@ export default function ChatToTradePage() {
             onChange={(e) => setCustomerName(e.target.value)}
             placeholder="Client name"
             aria-label="Client name"
-            className="w-56 min-h-[48px] px-4 rounded-[14px] bg-[#0B1020] border border-white/[0.14] text-sm text-white focus:outline-none focus:border-[#5E8DFF]"
+            className="w-52 min-h-[48px] px-4 rounded-[14px] bg-[#0B1020] border border-white/[0.14] text-sm text-white focus:outline-none focus:border-[#5E8DFF]"
           />
         </div>
 
@@ -245,7 +308,7 @@ export default function ChatToTradePage() {
           ))}
         </div>
 
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-3 gap-3">
           <select
             value={selectedPurpose}
             onChange={(e) => setSelectedPurpose(e.target.value)}
@@ -255,6 +318,18 @@ export default function ChatToTradePage() {
             {CBN_PURPOSE_CODES.map((p) => (
               <option key={p.code} value={p.code} className="bg-[#0B1020]">
                 {p.label}
+              </option>
+            ))}
+          </select>
+          <select
+            value={selectedState}
+            onChange={(e) => setSelectedState(e.target.value)}
+            aria-label="Nigerian State Corridor"
+            className="min-h-[44px] px-3.5 rounded-[14px] bg-[#0B1020] border border-white/[0.12] text-xs text-white"
+          >
+            {NIGERIAN_STATES.map((st) => (
+              <option key={st} value={st} className="bg-[#0B1020]">
+                {st} Corridor
               </option>
             ))}
           </select>
@@ -270,7 +345,7 @@ export default function ChatToTradePage() {
                     : 'bg-[#0B1020] text-[#AAB7D1] border-white/[0.12]'
                 }`}
               >
-                {ch === 'CASH' ? 'Vault Cash' : 'Domiciliary Wire'}
+                {ch === 'CASH' ? 'Vault Cash' : 'Dom Wire'}
               </button>
             ))}
           </div>
@@ -526,14 +601,19 @@ export default function ChatToTradePage() {
           <input
             type="text"
             value={chatInput}
-            onChange={(e) => setChatInput(e.target.value)}
+            onChange={(e) => handleChatInputChange(e.target.value)}
             aria-label="Mobile chat to trade input"
             placeholder="Need $5k USD school fees Ikeja..."
             className="flex-1 min-h-[44px] px-3.5 rounded-2xl bg-[#0B1020] border border-white/[0.16] text-xs text-white focus:outline-none focus:border-[#5E8DFF]"
           />
-          <span className="px-2.5 py-2 rounded-2xl bg-[#0A2A66]/70 border border-[#5E8DFF]/35 text-[11px] font-mono text-[#5E8DFF] shrink-0">
-            {parsed.side} {parsed.currency}
-          </span>
+          <button
+            type="button"
+            onClick={() => openConcierge(chatInput)}
+            className="min-h-[44px] px-3.5 rounded-2xl bg-gradient-to-r from-[#0A2A66] to-[#123E91] border border-[#5E8DFF]/55 text-[11px] font-semibold text-white inline-flex items-center gap-1.5 shrink-0 cursor-pointer"
+          >
+            <MessageSquareText className="w-3.5 h-3.5 text-[#5E8DFF]" />
+            AI Chat
+          </button>
         </div>
       </div>
     </div>

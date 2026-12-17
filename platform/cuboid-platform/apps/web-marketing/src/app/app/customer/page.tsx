@@ -25,6 +25,7 @@ import {
   NIGERIAN_STATES,
   matchLicensedBdcs,
 } from '@/lib/engine/nigerian-fx';
+import { mergeDeals, upsertClientDeal } from '@/lib/client-deals';
 import type { DealRecord, FxCurrency, LicensedBdcOffer } from '@/lib/engine/types';
 
 export default function CustomerExchangePortalPage() {
@@ -50,10 +51,12 @@ export default function CustomerExchangePortalPage() {
       .then((json) => {
         if (json.success && json.data) {
           if (Array.isArray(json.data.bdcs)) setLiveBdcs(json.data.bdcs);
-          if (Array.isArray(json.data.deals)) setDeals(json.data.deals);
+          if (Array.isArray(json.data.deals)) setDeals(mergeDeals(json.data.deals));
         }
       })
-      .catch(() => undefined);
+      .catch(() => {
+        setDeals(mergeDeals([]));
+      });
   }, []);
 
   const fxNum = Math.max(0, Number(amount || 0));
@@ -112,6 +115,7 @@ export default function CustomerExchangePortalPage() {
         setErrorMsg(json.message || 'Unable to lock rate right now.');
         return;
       }
+      upsertClientDeal(json.data);
       router.push(`/app/deals/${json.data.id}`);
     } catch {
       setErrorMsg('Connection error creating Light Escrow deal.');
