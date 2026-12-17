@@ -98,9 +98,9 @@ export function CuboidChatHeroPhone() {
           {/* Phone Header */}
           <div className="px-4 py-3.5 bg-gradient-to-r from-[#0A2A66] to-[#123E91] flex items-center justify-between border-b border-white/[0.10]">
             <div className="flex items-center gap-2.5">
-              <div className="relative w-8 h-8 rounded-xl bg-[#05070D]/60 flex items-center justify-center">
-                <CuboidLogo width={20} height={20} />
-                <span className="w-2 h-2 rounded-full bg-[#17C964] absolute -bottom-0.5 -right-0.5" />
+              <div className="relative shrink-0">
+                <CuboidLogo width={32} height={32} />
+                <span className="w-2 h-2 rounded-full bg-[#17C964] border border-[#0A2A66] absolute -bottom-0.5 -right-0.5" />
               </div>
               <div>
                 <p className="text-xs font-bold text-white leading-tight">Oga&apos;mi · Cuboid Desk AI</p>

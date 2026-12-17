@@ -39,6 +39,23 @@ interface ChatMessage {
   };
 }
 
+const MEMORY_KEY = 'cuboid_ogami_memory_v1';
+const PROFILE_KEY = 'cuboid_ogami_profile_v1';
+
+interface OgamiUserProfile {
+  city: string;
+  currency: 'USD' | 'GBP' | 'EUR';
+  roleLabel: 'Buyer' | 'Broker' | 'BDC';
+  setupDone: boolean;
+}
+
+const DEFAULT_PROFILE: OgamiUserProfile = {
+  city: 'Lagos',
+  currency: 'USD',
+  roleLabel: 'Buyer',
+  setupDone: false,
+};
+
 const DEFAULT_CHIPS = [
   'Buy $5,000 USD Lagos',
   'Buy £2,500 GBP Lagos',
@@ -79,6 +96,8 @@ export function CuboidConciergeChat({
   const [escrowBusyId, setEscrowBusyId] = useState<string | null>(null);
   const [receiptDeal, setReceiptDeal] = useState<DealRecord | null>(null);
   const [engineBadge, setEngineBadge] = useState<string>('OgaChat AI');
+  const [profile, setProfile] = useState<OgamiUserProfile>(DEFAULT_PROFILE);
+  const [setupOpen, setSetupOpen] = useState(false);
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const initializedRef = useRef(false);
@@ -89,10 +108,30 @@ export function CuboidConciergeChat({
 
   useEffect(() => {
     messagesRef.current = messages;
+    if (initializedRef.current && messages.length > 0) {
+      try {
+        localStorage.setItem(
+          MEMORY_KEY,
+          JSON.stringify({ messages: messages.slice(-30), draft: draftRef.current })
+        );
+      } catch {
+        // ignore storage quota errors
+      }
+    }
   }, [messages]);
 
   useEffect(() => {
     draftRef.current = draft;
+    if (initializedRef.current) {
+      try {
+        localStorage.setItem(
+          MEMORY_KEY,
+          JSON.stringify({ messages: messagesRef.current.slice(-30), draft })
+        );
+      } catch {
+        // ignore
+      }
+    }
   }, [draft]);
 
   useEffect(() => {
@@ -151,8 +190,8 @@ export function CuboidConciergeChat({
             draft: draftRef.current,
             history: historySnapshot,
             userName: user.name,
-            userRole: user.role,
-            userState: user.state,
+            userRole: profile.setupDone ? profile.roleLabel : user.role,
+            userState: profile.setupDone ? profile.city : user.state,
             complianceRung: user.complianceRung,
             pagePath: typeof window !== 'undefined' ? window.location.pathname : '/',
             localTimePeriod,
@@ -241,7 +280,7 @@ export function CuboidConciergeChat({
         }
       }
     },
-    [input, user.name, user.role, user.state, user.complianceRung]
+    [input, user.name, user.role, user.state, user.complianceRung, profile.setupDone, profile.roleLabel, profile.city]
   );
 
   // Capture incoming seed messages into a ref so parent clearing seedMessage NEVER cancels delivery
@@ -259,27 +298,70 @@ export function CuboidConciergeChat({
     }
   }, [isOpen, seedMessage, onSeedConsumed, sendMessage]);
 
-  // First-open greeting sequence (OGAMI OgaChatWidget pattern: runs cleanly once, then fires any pending seed)
+  // First-open hydration: restore persistent memory + saved user setup, else greet cleanly
   useEffect(() => {
     if (!isOpen || initializedRef.current) return;
     initializedRef.current = true;
 
+    let restoredProfile: OgamiUserProfile = DEFAULT_PROFILE;
+    let restoredMessages: ChatMessage[] = [];
+    let restoredDraft: ConciergeDraft = {};
+
+    try {
+      const rawProfile = localStorage.getItem(PROFILE_KEY);
+      if (rawProfile) {
+        const parsed = JSON.parse(rawProfile) as Partial<OgamiUserProfile>;
+        restoredProfile = {
+          city: parsed.city || DEFAULT_PROFILE.city,
+          currency: (parsed.currency as OgamiUserProfile['currency']) || DEFAULT_PROFILE.currency,
+          roleLabel: (parsed.roleLabel as OgamiUserProfile['roleLabel']) || DEFAULT_PROFILE.roleLabel,
+          setupDone: Boolean(parsed.setupDone),
+        };
+        setProfile(restoredProfile);
+      }
+      const rawMem = localStorage.getItem(MEMORY_KEY);
+      if (rawMem) {
+        const parsed = JSON.parse(rawMem) as { messages?: ChatMessage[]; draft?: ConciergeDraft };
+        if (Array.isArray(parsed.messages) && parsed.messages.length > 0) {
+          restoredMessages = parsed.messages;
+        }
+        if (parsed.draft && typeof parsed.draft === 'object') {
+          restoredDraft = parsed.draft;
+        }
+      }
+    } catch {
+      // ignore
+    }
+
     (async () => {
-      setTyping(true);
-      await hold(480);
-      setTyping(false);
-      setMessages([
-        {
-          id: 'opener',
-          role: 'assistant',
-          text: `Hi ${user.name.split(' ')[0]}, I'm Oga'mi at the Cuboid FX Desk. Tell me what currency you need, ask any CBN or rate question, or tap a quick option below to compare licensed BDC desks and settle right here.`,
-        },
-      ]);
+      if (restoredMessages.length > 0) {
+        messagesRef.current = restoredMessages;
+        draftRef.current = restoredDraft;
+        setMessages(restoredMessages);
+        setDraft(restoredDraft);
+      } else {
+        setTyping(true);
+        await hold(420);
+        setTyping(false);
+        const openerText = restoredProfile.setupDone
+          ? `Welcome back ${user.name.split(' ')[0]} (${restoredProfile.roleLabel} · ${restoredProfile.city}). Your Ogami memory is active. Tell me what ${restoredProfile.currency} or FX deal you need today.`
+          : `Hi ${user.name.split(' ')[0]}, I'm Oga'mi at the Cuboid FX Desk. Save your quick setup above once so I remember your city and currency, or type any FX request right here.`;
+        setMessages([
+          {
+            id: 'opener',
+            role: 'assistant',
+            text: openerText,
+          },
+        ]);
+        if (!restoredProfile.setupDone) {
+          setSetupOpen(true);
+        }
+      }
 
       if (pendingSeedRef.current) {
         const seeded = pendingSeedRef.current;
         pendingSeedRef.current = null;
-        await hold(280);
+        await hold(220);
         await sendMessage(seeded);
       }
     })();
@@ -436,16 +518,48 @@ export function CuboidConciergeChat({
     }
   }
 
+  function saveProfileSetup(next: OgamiUserProfile) {
+    const saved: OgamiUserProfile = { ...next, setupDone: true };
+    setProfile(saved);
+    setSetupOpen(false);
+    try {
+      localStorage.setItem(PROFILE_KEY, JSON.stringify(saved));
+    } catch {
+      // ignore
+    }
+    const nextDraft: ConciergeDraft = {
+      ...draftRef.current,
+      state: saved.city,
+      currency: draftRef.current.currency || saved.currency,
+    };
+    draftRef.current = nextDraft;
+    setDraft(nextDraft);
+    setMessages((prev) => [
+      ...prev,
+      {
+        id: `setup-${Date.now()}`,
+        role: 'assistant',
+        text: `Setup saved (${saved.roleLabel} · ${saved.city} · ${saved.currency}). I will remember your defaults across visits. Type an amount like "Buy $5k USD" or tap a chip below.`,
+      },
+    ]);
+  }
+
   function handleReset() {
-    draftRef.current = {};
-    setDraft({});
-    setMessages([
+    draftRef.current = profile.setupDone ? { state: profile.city } : {};
+    setDraft(draftRef.current);
+    const fresh: ChatMessage[] = [
       {
         id: `reset-${Date.now()}`,
         role: 'assistant',
-        text: 'Fresh session ready. Pick a quick option below or type your FX request or CBN question in plain English.',
+        text: 'Fresh session ready (your saved setup profile is kept). Pick a quick option below or type your FX request in plain English.',
       },
-    ]);
+    ];
+    setMessages(fresh);
+    try {
+      localStorage.setItem(MEMORY_KEY, JSON.stringify({ messages: fresh, draft: draftRef.current }));
+    } catch {
+      // ignore
+    }
     setChips(DEFAULT_CHIPS);
   }
 
@@ -468,8 +582,8 @@ export function CuboidConciergeChat({
           style={{ paddingTop: 'max(0.875rem, env(safe-area-inset-top))' }}
         >
           <div className="flex items-center gap-2.5">
-            <div className="relative w-9 h-9 rounded-2xl bg-[#05070D]/60 border border-white/20 flex items-center justify-center shrink-0">
-              <CuboidLogo width={24} height={24} />
+            <div className="relative shrink-0">
+              <CuboidLogo width={36} height={36} />
               <span className="w-2.5 h-2.5 rounded-full bg-[#17C964] border-2 border-[#0A2A66] absolute -bottom-0.5 -right-0.5" />
             </div>
             <div>
@@ -477,11 +591,22 @@ export function CuboidConciergeChat({
                 Oga&apos;mi · Cuboid FX Desk
               </p>
               <p className="text-[11px] text-[#CBD5E1] font-medium">
-                Live CBN-licensed BDC quotes · Replies in seconds
+                Encrypted memory · {profile.setupDone ? `${profile.roleLabel} (${profile.city})` : 'Guided setup'}
               </p>
             </div>
           </div>
           <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => setSetupOpen((v) => !v)}
+              className={`px-2.5 min-h-[32px] rounded-xl text-[11px] font-semibold border transition-colors cursor-pointer ${
+                setupOpen
+                  ? 'bg-white text-[#0A2A66] border-white'
+                  : 'bg-white/10 text-white border-white/25 hover:bg-white/20'
+              }`}
+            >
+              Setup
+            </button>
             <button
               type="button"
               onClick={handleReset}
@@ -500,6 +625,73 @@ export function CuboidConciergeChat({
             </button>
           </div>
         </div>
+
+        {/* Guided 1-Tap Setup & Persistent Memory Bar */}
+        {setupOpen && (
+          <div className="px-4 py-3 bg-[#0B1326] border-b border-[#60A5FA]/30 space-y-2.5 shrink-0">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-mono uppercase tracking-wider text-[#93C5FD]">
+                Quick Setup (Saved in Memory)
+              </span>
+              <button
+                type="button"
+                onClick={() => setSetupOpen(false)}
+                className="text-[11px] text-[#94A3B8] hover:text-white cursor-pointer"
+              >
+                Hide
+              </button>
+            </div>
+            <div className="grid grid-cols-3 gap-1.5">
+              {(['Buyer', 'Broker', 'BDC'] as const).map((r) => (
+                <button
+                  key={r}
+                  type="button"
+                  onClick={() => setProfile((p) => ({ ...p, roleLabel: r }))}
+                  className={`py-1.5 rounded-xl text-xs font-semibold border cursor-pointer ${
+                    profile.roleLabel === r
+                      ? 'bg-[#1D4ED8] text-white border-[#60A5FA]'
+                      : 'bg-[#05070D] text-[#CBD5E1] border-white/10'
+                  }`}
+                >
+                  {r}
+                </button>
+              ))}
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <select
+                aria-label="Default city"
+                value={profile.city}
+                onChange={(e) => setProfile((p) => ({ ...p, city: e.target.value }))}
+                className="min-h-[36px] px-2.5 rounded-xl bg-[#05070D] border border-white/15 text-xs text-white"
+              >
+                {['Lagos', 'Abuja', 'Port Harcourt', 'Kano', 'Ibadan'].map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
+              <select
+                aria-label="Default currency"
+                value={profile.currency}
+                onChange={(e) =>
+                  setProfile((p) => ({ ...p, currency: e.target.value as 'USD' | 'GBP' | 'EUR' }))
+                }
+                className="min-h-[36px] px-2.5 rounded-xl bg-[#05070D] border border-white/15 text-xs text-white"
+              >
+                <option value="USD">USD ($)</option>
+                <option value="GBP">GBP (£)</option>
+                <option value="EUR">EUR (€)</option>
+              </select>
+            </div>
+            <button
+              type="button"
+              onClick={() => saveProfileSetup(profile)}
+              className="w-full min-h-[36px] rounded-xl bg-gradient-to-r from-[#123B82] to-[#1D4ED8] border border-[#60A5FA]/60 text-xs font-semibold text-white cursor-pointer"
+            >
+              Save Setup to Ogami Memory
+            </button>
+          </div>
+        )}
 
         {/* Live Draft Context Strip */}
         {(draft.currency || draft.amount || draft.state) && (

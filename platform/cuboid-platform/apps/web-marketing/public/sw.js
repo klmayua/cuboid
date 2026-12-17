@@ -1,5 +1,19 @@
-const CACHE_NAME = 'cuboid-pwa-v1';
-const APP_SHELL = ['/', '/trade', '/quotes', '/clients', '/bdc', '/signin', '/offline'];
+const CACHE_NAME = 'cuboid-pwa-v2';
+const APP_SHELL = [
+  '/',
+  '/app/customer',
+  '/app/trade',
+  '/app/quotes',
+  '/app/clients',
+  '/app/bdc',
+  '/app/compliance',
+  '/app/bdcs',
+  '/signin',
+  '/offline',
+  '/icons/icon-192.png',
+  '/icons/icon-512.png',
+  '/icons/apple-touch-icon.png',
+];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
